@@ -7,6 +7,7 @@ import com.coupleai.coupleai.beinema.Enum.AgentStatus;
 import com.coupleai.coupleai.beinema.Exception.QuestionAnswerException;
 import com.coupleai.coupleai.beinema.Repository.AgentRepository;
 import com.coupleai.coupleai.beinema.metis.MetisService;
+import com.coupleai.coupleai.beinema.ai.AiError;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -36,6 +37,8 @@ import java.util.regex.Pattern;
  */
 @Service
 public class GuideService {
+
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(GuideService.class);
 
     static final ZoneId TEHRAN = ZoneId.of("Asia/Tehran");
     static final int MAX_MESSAGE = 1000;
@@ -89,13 +92,20 @@ public class GuideService {
         List<Agent> agents = agentRepository.findByStatus(AgentStatus.ACTIVE).stream()
                 .sorted(Comparator.comparing(Agent::getId)).toList();
         String packet = packet(agents, history, latest);
-        MetisConversationResponse session = metisService.createConversation(botId,
-                user == null ? "guide-guest" : "guide-" + user.getId(), user == null ? "مهمان" : user.visibleName());
         String raw;
         try {
-            raw = metisService.sendMessage(session.getId(), packet);
-        } finally {
-            metisService.forget(session.getId());
+            MetisConversationResponse session = metisService.createConversation(botId,
+                    user == null ? "guide-guest" : "guide-" + user.getId(), user == null ? "مهمان" : user.visibleName());
+            try {
+                raw = metisService.sendMessage(session.getId(), packet);
+            } finally {
+                metisService.forget(session.getId());
+            }
+        } catch (RuntimeException failure) {
+            giveBack(user, address);
+            LOG.warn("Guide Metis call failed: {}", AiError.of(failure));
+            throw new QuestionAnswerException("GUIDE_UNAVAILABLE", HttpStatus.SERVICE_UNAVAILABLE,
+                    "راهنمای بین‌ما الان پاسخ نمی‌دهد. چند دقیقهٔ دیگر دوباره امتحان کن؛ این تلاش از سهمیه‌ات کم نشد.");
         }
         return answer(raw, agents, user == null ? remaining : null);
     }
@@ -120,6 +130,14 @@ public class GuideService {
                     "امروز به سقف گفتگو با راهنما رسیدی. می‌تونی از صفحهٔ همراه‌ها خودت یکی رو انتخاب کنی یا فردا ادامه بدی.");
         }
         return limit - used;
+    }
+
+    void giveBack(User user, String address) {
+        String key = user == null ? "ip:" + address : "user:" + user.getId();
+        AtomicInteger count = counts.get(key);
+        if (count != null) {
+            count.updateAndGet(used -> Math.max(0, used - 1));
+        }
     }
 
     static String packet(List<Agent> agents, List<Turn> history, String latest) {

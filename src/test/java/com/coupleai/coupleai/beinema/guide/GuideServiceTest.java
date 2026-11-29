@@ -45,6 +45,14 @@ class GuideServiceTest {
     }
 
     @Test
+    void aFailedGuideCallDoesNotUseTheGuestAllowance() {
+        GuideService guide = new GuideService(null, null, "bot", 2, 3);
+        assertEquals(1, guide.take(null, "1.2.3.4"));
+        guide.giveBack(null, "1.2.3.4");
+        assertEquals(1, guide.take(null, "1.2.3.4"));
+    }
+
+    @Test
     void onlyActiveCompanionsBecomeCardsAndTheMarkersLeaveTheText() {
         GuideService.Answer answer = GuideService.answer(
                 "پوریا برای همین کار ساخته شده.\n[[AGENT|ID=2]]\n[[AGENT|ID=77]]\n[[AGENT|ID=2]]", agents, 3);
