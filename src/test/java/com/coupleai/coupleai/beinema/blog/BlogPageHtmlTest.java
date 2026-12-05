@@ -3,6 +3,7 @@ package com.coupleai.coupleai.beinema.blog;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -17,7 +18,7 @@ class BlogPageHtmlTest {
             <body><div id="root"></div></body></html>""";
 
     private static BlogService.PublicPost post(String slug, String title, String body) {
-        return new BlogService.PublicPost(1L, slug, title, "خلاصه", "/uploads/a.png", 0L, "t", body, List.of());
+        return new BlogService.PublicPost(1L, slug, title, "خلاصه", "/uploads/a.png", 0L, "t", body, List.of(), Map.of());
     }
 
     @Test
@@ -39,7 +40,7 @@ class BlogPageHtmlTest {
     @Test
     void theAdminsChoiceIsSuggestedInItsOrder() {
         BlogService.PublicPost chosen = new BlogService.PublicPost(1L, "a", "عنوان", "خلاصه", null, 0L, "t", "متن",
-                List.of("c", "b"));
+                List.of("c", "b"), Map.of());
         String html = BlogPageHtml.post(SHELL, "https://x.ir", chosen,
                 List.of(post("a", "عنوان", null), post("b", "دومی", null), post("c", "سومی", null), post("d", "چهارمی", null)));
 
@@ -55,6 +56,14 @@ class BlogPageHtmlTest {
         assertTrue(html.contains("<figure class=\"blog-figure\"><img src=\"/uploads/blog/a.webp\" alt=\"دو صندلی\""));
         assertTrue(html.contains("<figcaption>دو صندلی</figcaption>"));
         assertFalse(html.contains("<img src=\"https://evil.example"));
+    }
+
+    @Test
+    void inlinePictureReservesItsIntrinsicSpaceInInitialHtml() {
+        String path = "/uploads/blog/a.webp";
+        String html = BlogPageHtml.markdown("![دو صندلی](" + path + ")",
+                Map.of(path, new BlogImageDimensions.Size(1200, 652)));
+        assertTrue(html.contains("width=\"1200\" height=\"652\""));
     }
 
     @Test

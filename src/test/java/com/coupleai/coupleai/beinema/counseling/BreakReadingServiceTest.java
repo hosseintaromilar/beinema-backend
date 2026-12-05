@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class BreakReadingServiceTest {
 
     private static BlogService.PublicPost post(String slug, String title, String tags, long publishedAt) {
-        return new BlogService.PublicPost(1L, slug, title, "", null, publishedAt, tags, null, null);
+        return new BlogService.PublicPost(1L, slug, title, "", null, publishedAt, tags, null, null, java.util.Map.of());
     }
 
     @Test

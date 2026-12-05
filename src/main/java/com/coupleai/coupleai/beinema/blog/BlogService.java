@@ -15,6 +15,7 @@ import java.text.Normalizer;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * The blog: the writer's drafts and their versions, the admin's review (publish,
@@ -31,6 +32,7 @@ public class BlogService {
     private final BlogPostVersionRepository versionRepository;
     private final BlogImageRepository imageRepository;
     private final ImageStudio imageStudio;
+    private final BlogImageDimensions imageDimensions;
 
     /** What the writer workflow returns for one version. */
     public record Draft(String title, String slug, String summary, String bodyMarkdown, String tags,
@@ -42,7 +44,8 @@ public class BlogService {
 
     /** A published post as the site shows it; tags and text only on the post's own page. */
     public record PublicPost(Long id, String slug, String title, String summary, String imagePath,
-                             Long publishedAt, String tags, String bodyMarkdown, List<String> related) {
+                             Long publishedAt, String tags, String bodyMarkdown, List<String> related,
+                             Map<String, BlogImageDimensions.Size> imageDimensions) {
     }
 
     static final int MAX_RELATED = 4;
@@ -243,14 +246,15 @@ public class BlogService {
         BlogPost post = publishedPost(slug);
         BlogPostVersion text = currentVersion(post);
         return new PublicPost(post.getId(), post.getSlug(), post.getTitle(), post.getSummary(), post.getImagePath(),
-                millis(post.getPublishedAt()), text.getTags(), text.getBodyMarkdown(), relatedOf(post));
+                millis(post.getPublishedAt()), text.getTags(), text.getBodyMarkdown(), relatedOf(post),
+                imageDimensions.inMarkdown(text.getBodyMarkdown()));
     }
 
     /** The site's list: what a reader sees, with the tags for finding posts by topic (no text, notes or versions). */
     public List<PublicPost> publishedCards() {
         return published().stream()
                 .map(post -> new PublicPost(post.getId(), post.getSlug(), post.getTitle(), post.getSummary(),
-                        post.getImagePath(), millis(post.getPublishedAt()), currentVersion(post).getTags(), null, null))
+                        post.getImagePath(), millis(post.getPublishedAt()), currentVersion(post).getTags(), null, null, Map.of()))
                 .toList();
     }
 

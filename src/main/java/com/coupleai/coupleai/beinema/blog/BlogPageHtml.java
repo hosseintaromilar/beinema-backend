@@ -61,7 +61,7 @@ public final class BlogPageHtml {
         if (post.imagePath() != null) {
             body.append("<img src=\"").append(escape(post.imagePath())).append("\" alt=\"\">");
         }
-        body.append("<div class=\"blog-text\">").append(markdown(post.bodyMarkdown())).append("</div>");
+        body.append("<div class=\"blog-text\">").append(markdown(post.bodyMarkdown(), post.imageDimensions())).append("</div>");
         body.append(companionBox(post));
         List<BlogTopics.Topic> topics = BlogTopics.of(post);
         if (!topics.isEmpty()) {
@@ -190,6 +190,10 @@ public final class BlogPageHtml {
     private static final Pattern PICTURE = Pattern.compile("^!\\[([^\\]]*)\\]\\((/uploads/[^)\\s]+)\\)$");
 
     static String markdown(String source) {
+        return markdown(source, Map.of());
+    }
+
+    static String markdown(String source, Map<String, BlogImageDimensions.Size> imageDimensions) {
         StringBuilder html = new StringBuilder();
         List<String> paragraph = new ArrayList<>();
         List<String> items = new ArrayList<>();
@@ -204,7 +208,12 @@ public final class BlogPageHtml {
                 flushParagraph(html, paragraph);
                 flushList(html, items, ordered);
                 html.append("<figure class=\"blog-figure\"><img src=\"").append(escape(picture.group(2)))
-                        .append("\" alt=\"").append(escape(picture.group(1))).append("\" loading=\"lazy\">");
+                        .append("\" alt=\"").append(escape(picture.group(1))).append('"');
+                BlogImageDimensions.Size size = imageDimensions == null ? null : imageDimensions.get(picture.group(2));
+                if (size != null) {
+                    html.append(" width=\"").append(size.width()).append("\" height=\"").append(size.height()).append('"');
+                }
+                html.append(" loading=\"lazy\">");
                 if (!picture.group(1).isBlank()) {
                     html.append("<figcaption>").append(escape(picture.group(1))).append("</figcaption>");
                 }

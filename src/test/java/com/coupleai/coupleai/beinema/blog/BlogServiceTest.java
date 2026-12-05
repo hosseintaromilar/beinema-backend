@@ -36,7 +36,7 @@ class BlogServiceTest {
     void setUp() {
         posts = mock(BlogPostRepository.class);
         versions = mock(BlogPostVersionRepository.class);
-        service = new BlogService(posts, versions, mock(BlogImageRepository.class), mock(ImageStudio.class));
+        service = new BlogService(posts, versions, mock(BlogImageRepository.class), mock(ImageStudio.class), mock(BlogImageDimensions.class));
         when(posts.save(any(BlogPost.class))).thenAnswer(call -> {
             BlogPost post = call.getArgument(0);
             if (post.getId() == null) {

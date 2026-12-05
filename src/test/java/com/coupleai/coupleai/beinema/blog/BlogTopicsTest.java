@@ -9,7 +9,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class BlogTopicsTest {
 
     private static BlogService.PublicPost post(String title, String summary, String tags) {
-        return new BlogService.PublicPost(1L, "p", title, summary, null, 1L, tags, null, null);
+        return new BlogService.PublicPost(1L, "p", title, summary, null, 1L, tags, null, null, java.util.Map.of());
     }
 
     @Test
