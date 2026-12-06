@@ -174,13 +174,24 @@ public class BlogService {
         if (post.getStatus() == BlogPostStatus.REJECTED || post.getStatus() == BlogPostStatus.REVISING) {
             throw new IllegalArgumentException("این مطلب الان ویرایش نمی‌شود.");
         }
+        if (post.getStatus() == BlogPostStatus.PUBLISHED
+                && (post.getPublishedVersion() == null || post.getPublishedVersion() == post.getCurrentVersion())) {
+            post.setPublishedVersion(post.getCurrentVersion());
+            int next = post.getCurrentVersion() + 1;
+            versionRepository.save(version(postId, next, edit));
+            post.setCurrentVersion(next);
+            postRepository.save(post);
+            return view(postId);
+        }
         BlogPostVersion current = currentVersion(post);
         current.setTitle(clip(edit.title(), 200));
         current.setSummary(clip(edit.summary(), 400));
         current.setBodyMarkdown(edit.bodyMarkdown().trim());
         current.setTags(clip(edit.tags(), 300));
         versionRepository.save(current);
-        copyHeadline(post, edit);
+        if (post.getStatus() != BlogPostStatus.PUBLISHED) {
+            copyHeadline(post, edit);
+        }
         if (post.getStatus() != BlogPostStatus.PUBLISHED && edit.slug() != null && !edit.slug().isBlank()) {
             String wanted = slugOf(edit.slug(), edit.title());
             if (!wanted.equals(post.getSlug())) {
@@ -194,14 +205,25 @@ public class BlogService {
     @Transactional
     public BlogPost publish(Long postId) {
         BlogPost post = find(postId);
-        if (post.getStatus() != BlogPostStatus.DRAFT) {
+        if (post.getStatus() != BlogPostStatus.DRAFT && post.getStatus() != BlogPostStatus.PUBLISHED) {
             throw new IllegalArgumentException("فقط پیش‌نویس منتشر می‌شود.");
+        }
+        if (post.getStatus() == BlogPostStatus.PUBLISHED
+                && (post.getPublishedVersion() == null || post.getPublishedVersion() == post.getCurrentVersion())) {
+            throw new IllegalArgumentException("تغییر ذخیره‌شده‌ای برای انتشار وجود ندارد.");
         }
         if (post.getImagePath() == null) {
             throw new IllegalArgumentException("اول یکی از تصویرها را انتخاب کن.");
         }
-        post.setStatus(BlogPostStatus.PUBLISHED);
-        post.setPublishedAt(Instant.now());
+        if (post.getStatus() == BlogPostStatus.DRAFT) {
+            post.setStatus(BlogPostStatus.PUBLISHED);
+            post.setPublishedAt(Instant.now());
+        } else {
+            BlogPostVersion draft = currentVersion(post);
+            post.setTitle(draft.getTitle());
+            post.setSummary(draft.getSummary());
+        }
+        post.setPublishedVersion(post.getCurrentVersion());
         return postRepository.save(post);
     }
 
@@ -244,7 +266,7 @@ public class BlogService {
     /** The site: one published post and the text of its current version. */
     public PublicPost publishedBySlug(String slug) {
         BlogPost post = publishedPost(slug);
-        BlogPostVersion text = currentVersion(post);
+        BlogPostVersion text = publishedVersion(post);
         return new PublicPost(post.getId(), post.getSlug(), post.getTitle(), post.getSummary(), post.getImagePath(),
                 millis(post.getPublishedAt()), text.getTags(), text.getBodyMarkdown(), relatedOf(post),
                 imageDimensions.inMarkdown(text.getBodyMarkdown()));
@@ -254,7 +276,7 @@ public class BlogService {
     public List<PublicPost> publishedCards() {
         return published().stream()
                 .map(post -> new PublicPost(post.getId(), post.getSlug(), post.getTitle(), post.getSummary(),
-                        post.getImagePath(), millis(post.getPublishedAt()), currentVersion(post).getTags(), null, null, Map.of()))
+                        post.getImagePath(), millis(post.getPublishedAt()), publishedVersion(post).getTags(), null, null, Map.of()))
                 .toList();
     }
 
@@ -271,6 +293,12 @@ public class BlogService {
     public BlogPostVersion currentVersion(BlogPost post) {
         return versionRepository.findByPostIdAndVersionNumber(post.getId(), post.getCurrentVersion())
                 .orElseThrow(() -> new IllegalStateException("نسخهٔ مطلب پیدا نشد."));
+    }
+
+    private BlogPostVersion publishedVersion(BlogPost post) {
+        int number = post.getPublishedVersion() == null ? post.getCurrentVersion() : post.getPublishedVersion();
+        return versionRepository.findByPostIdAndVersionNumber(post.getId(), number)
+                .orElseThrow(() -> new IllegalStateException("نسخهٔ منتشرشدهٔ مطلب پیدا نشد."));
     }
 
     /** Latin, lowercase, dashes; Persian-only titles fall back to "post-<time>". */

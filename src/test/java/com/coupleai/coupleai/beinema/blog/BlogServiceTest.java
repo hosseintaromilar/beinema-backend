@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -117,10 +118,42 @@ class BlogServiceTest {
         assertEquals("new-address", post.getSlug());
 
         post.setStatus(BlogPostStatus.PUBLISHED);
+        post.setImagePath("/uploads/blog/a.webp");
+        current.setBodyMarkdown("متن منتشرشده");
         service.edit(5L, new BlogService.Draft("عنوان", "other-address", "خلاصه", "متن", "برچسب", null, null));
         assertEquals("new-address", post.getSlug(), "a published address never changes");
+        assertEquals(1, post.getPublishedVersion());
+        assertEquals(2, post.getCurrentVersion());
+        assertEquals("متن منتشرشده", current.getBodyMarkdown());
+        assertEquals("عنوان تازه", post.getTitle());
         assertThrows(IllegalArgumentException.class,
                 () -> service.edit(5L, new BlogService.Draft("عنوان", null, null, " ", null, null, null)));
+    }
+
+    @Test
+    void publishedArticleKeepsLiveTextUntilDraftIsExplicitlyPublished() {
+        BlogPost post = post(BlogPostStatus.PUBLISHED);
+        post.setImagePath("/uploads/blog/a.webp");
+        BlogPostVersion live = new BlogPostVersion();
+        live.setBodyMarkdown("live");
+        live.setTags("old");
+        when(versions.findByPostIdAndVersionNumber(5L, 1)).thenReturn(Optional.of(live));
+        when(posts.findBySlug("t")).thenReturn(Optional.of(post));
+        when(versions.save(any(BlogPostVersion.class))).thenAnswer(call -> {
+            BlogPostVersion saved = call.getArgument(0);
+            when(versions.findByPostIdAndVersionNumber(5L, saved.getVersionNumber())).thenReturn(Optional.of(saved));
+            return saved;
+        });
+
+        service.edit(5L, new BlogService.Draft("new title", "other-slug", "new summary", "draft body", "new", null, null));
+        assertEquals("live", service.publishedBySlug("t").bodyMarkdown());
+        assertEquals("t", post.getTitle());
+        assertNotEquals(post.getCurrentVersion(), post.getPublishedVersion());
+
+        service.publish(5L);
+        assertEquals("draft body", service.publishedBySlug("t").bodyMarkdown());
+        assertEquals("new title", post.getTitle());
+        assertEquals(post.getCurrentVersion(), post.getPublishedVersion());
     }
 
     @Test

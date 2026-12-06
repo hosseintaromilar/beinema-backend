@@ -69,13 +69,13 @@ class BlogPageHtmlTest {
     @Test
     void aPostCannotInjectMarkup() {
         String html = BlogPageHtml.post(SHELL, "https://x.ir",
-                post("a", "<b>t</b>", "<script>x</script> [بد](//evil.com) [بد](https://evil.com) </script><script>y"),
+                post("a", "<b>t</b>", "<script>x</script> [بد](//evil.com) [بد](javascript:alert) </script><script>y"),
                 List.of());
 
         assertFalse(html.contains("<script>x"));
         assertFalse(html.contains("<script>y"));
         assertFalse(html.contains("href=\"//evil"));
-        assertFalse(html.contains("href=\"https://evil"));
+        assertFalse(html.contains("href=\"javascript:"));
         assertFalse(html.contains("<b>t</b>"));
     }
 
@@ -84,6 +84,8 @@ class BlogPageHtmlTest {
         assertEquals("<ul><li>a</li><li>b</li></ul><ol><li>c</li></ol><p>d e</p>",
                 BlogPageHtml.markdown("- a\n* b\n۱. c\n\nd\ne"));
         assertEquals("<p><a href=\"/blog/x\">لینک</a></p>", BlogPageHtml.markdown("[لینک](/blog/x)"));
+        assertEquals("<p><a href=\"https://example.com/a\" target=\"_blank\" rel=\"noopener noreferrer\">منبع</a></p>",
+                BlogPageHtml.markdown("[منبع](https://example.com/a)"));
     }
 
     @Test

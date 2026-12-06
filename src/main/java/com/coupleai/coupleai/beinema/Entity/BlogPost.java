@@ -40,9 +40,13 @@ public class BlogPost extends BaseEntity {
     @Column(name = "topic_key", length = 64)
     private String topicKey;
 
-    /** The number of the version shown to the admin and, once published, on the site. */
+    /** The latest version in the editor, including an unpublished edit. */
     @Column(name = "current_version", nullable = false)
     private int currentVersion = 1;
+
+    /** The live version. Null on legacy published rows means currentVersion. */
+    @Column(name = "published_version")
+    private Integer publishedVersion;
 
     @Column(name = "title", nullable = false, length = 200)
     private String title;

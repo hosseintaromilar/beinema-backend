@@ -103,7 +103,10 @@ public class AdminBlogController {
         BlogService.PostView after = blogService.edit(id, new BlogService.Draft(body.get("title"), body.get("slug"),
                 body.get("summary"), body.get("bodyMarkdown"), body.get("tags"), null, null));
         // a picture taken out of the text no longer takes room on the server
-        blogCleanupService.dropUnusedPictures(pictures, body.get("bodyMarkdown"));
+        // A published article may still use these pictures while the new text is a draft.
+        if (before.post().getStatus() != com.coupleai.coupleai.beinema.Enum.BlogPostStatus.PUBLISHED) {
+            blogCleanupService.dropUnusedPictures(pictures, body.get("bodyMarkdown"));
+        }
         return after;
     }
 

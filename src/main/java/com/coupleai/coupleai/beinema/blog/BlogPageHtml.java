@@ -14,14 +14,14 @@ import java.util.regex.Pattern;
 /**
  * The site's page with a blog page already written in it, so a search engine reads the text
  * without running the app. It follows the site's renderer (utils/markdown.jsx): everything is
- * escaped and only links inside the site become links. The app replaces this when it starts.
+ * escaped and only safe relative, mailto and HTTP(S) links become links.
  */
 public final class BlogPageHtml {
 
     private static final String LIST_TITLE = "بلاگ بین‌ما | رابطه و گفتگو";
     private static final String LIST_DESCRIPTION =
             "نوشته‌های کوتاه و کاربردی برای زوج‌ها: گفتگو، نیازها و قدم‌های کوچک برای رابطهٔ بهتر.";
-    private static final Pattern INLINE = Pattern.compile("\\*\\*([^*]+)\\*\\*|\\[([^\\]]+)\\]\\((/[^)\\s]*)\\)");
+    private static final Pattern INLINE = Pattern.compile("\\*\\*([^*]+)\\*\\*|\\[([^\\]]+)\\]\\(((?:/|mailto:|https?://)[^)\\s]*)\\)", Pattern.CASE_INSENSITIVE);
     private static final Pattern HEADING = Pattern.compile("^(#{2,4})\\s+(.*)$");
     private static final Pattern BULLET = Pattern.compile("^[-*]\\s+(.*)$");
     private static final Pattern NUMBERED = Pattern.compile("^(?:\\d+|[۰-۹]+)[.)]\\s+(.*)$");
@@ -273,7 +273,8 @@ public final class BlogPageHtml {
             } else if (match.group(3).startsWith("//")) {
                 html.append(escape(match.group()));
             } else {
-                html.append("<a href=\"").append(escape(match.group(3))).append("\">")
+                boolean external = match.group(3).matches("(?i)^https?://.*");
+                html.append("<a href=\"").append(escape(match.group(3))).append(external ? "\" target=\"_blank\" rel=\"noopener noreferrer\">" : "\">")
                         .append(escape(match.group(2))).append("</a>");
             }
             at = match.end();
