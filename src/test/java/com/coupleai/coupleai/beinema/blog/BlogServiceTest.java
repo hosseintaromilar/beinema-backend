@@ -157,6 +157,26 @@ class BlogServiceTest {
     }
 
     @Test
+    void unpublishedArticleStaysSavedButDisappearsFromPublicLookup() {
+        BlogPost post = post(BlogPostStatus.PUBLISHED);
+        post.setImagePath("/uploads/blog/a.webp");
+        when(posts.findBySlug("t")).thenReturn(Optional.of(post));
+        BlogPostVersion version = new BlogPostVersion();
+        version.setTitle("saved title");
+        version.setBodyMarkdown("saved body");
+        when(versions.findByPostIdAndVersionNumber(5L, 1)).thenReturn(Optional.of(version));
+
+        service.unpublish(5L);
+        assertEquals(BlogPostStatus.ARCHIVED, post.getStatus());
+        assertThrows(IllegalArgumentException.class, () -> service.publishedBySlug("t"));
+        assertThrows(IllegalArgumentException.class, () -> service.unpublish(5L));
+
+        service.publish(5L);
+        assertEquals(BlogPostStatus.PUBLISHED, post.getStatus());
+        assertEquals("saved body", service.publishedBySlug("t").bodyMarkdown());
+    }
+
+    @Test
     void theSiteShowsOnlyPublishedPosts() {
         BlogPost draft = post(BlogPostStatus.DRAFT);
         when(posts.findBySlug("t")).thenReturn(Optional.of(draft));

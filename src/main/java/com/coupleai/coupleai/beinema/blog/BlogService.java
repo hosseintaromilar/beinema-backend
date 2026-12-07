@@ -205,7 +205,8 @@ public class BlogService {
     @Transactional
     public BlogPost publish(Long postId) {
         BlogPost post = find(postId);
-        if (post.getStatus() != BlogPostStatus.DRAFT && post.getStatus() != BlogPostStatus.PUBLISHED) {
+        if (post.getStatus() != BlogPostStatus.DRAFT && post.getStatus() != BlogPostStatus.PUBLISHED
+                && post.getStatus() != BlogPostStatus.ARCHIVED) {
             throw new IllegalArgumentException("فقط پیش‌نویس منتشر می‌شود.");
         }
         if (post.getStatus() == BlogPostStatus.PUBLISHED
@@ -222,8 +223,23 @@ public class BlogService {
             BlogPostVersion draft = currentVersion(post);
             post.setTitle(draft.getTitle());
             post.setSummary(draft.getSummary());
+            post.setStatus(BlogPostStatus.PUBLISHED);
+            if (post.getPublishedAt() == null) {
+                post.setPublishedAt(Instant.now());
+            }
         }
         post.setPublishedVersion(post.getCurrentVersion());
+        return postRepository.save(post);
+    }
+
+    /** Hide a live article without deleting its content, URL, versions or images. */
+    @Transactional
+    public BlogPost unpublish(Long postId) {
+        BlogPost post = find(postId);
+        if (post.getStatus() != BlogPostStatus.PUBLISHED) {
+            throw new IllegalArgumentException("فقط مطلب منتشرشده را می‌توان از سایت برداشت.");
+        }
+        post.setStatus(BlogPostStatus.ARCHIVED);
         return postRepository.save(post);
     }
 

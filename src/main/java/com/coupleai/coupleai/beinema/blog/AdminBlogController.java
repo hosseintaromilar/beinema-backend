@@ -129,6 +129,11 @@ public class AdminBlogController {
         return blogService.publish(id);
     }
 
+    @PostMapping("/{id}/unpublish")
+    public BlogPost unpublish(@PathVariable Long id) {
+        return blogService.unpublish(id);
+    }
+
     /** Body: { "note": "what to change" }. */
     @PostMapping("/{id}/revise")
     public BlogPost revise(@PathVariable Long id, @RequestBody Map<String, String> body) {

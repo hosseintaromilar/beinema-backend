@@ -9,5 +9,6 @@ public enum BlogPostStatus {
     DRAFT,
     REVISING,
     PUBLISHED,
+    ARCHIVED,
     REJECTED
 }
