@@ -43,12 +43,6 @@ public class AssessmentController {
         return service.complete(chatRoomId, assignmentId, currentUser.getCurrentUser());
     }
 
-    @PostMapping("/{assignmentId}/consent")
-    public Map<String, Object> consent(@PathVariable Long chatRoomId, @PathVariable String assignmentId,
-                                       @RequestBody Map<String, Boolean> body) {
-        return service.consent(chatRoomId, assignmentId, Boolean.TRUE.equals(body.get("share")), currentUser.getCurrentUser());
-    }
-
     @DeleteMapping("/{assignmentId}")
     public void withdraw(@PathVariable Long chatRoomId, @PathVariable String assignmentId) {
         service.withdraw(chatRoomId, assignmentId, currentUser.getCurrentUser());

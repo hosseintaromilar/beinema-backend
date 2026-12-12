@@ -12,6 +12,7 @@ import java.util.Optional;
 
 public interface AssessmentAssignmentRepository extends JpaRepository<AssessmentAssignment, Long> {
     List<AssessmentAssignment> findAllByChatRoomIdOrderByIdDesc(Long chatRoomId);
+    List<AssessmentAssignment> findAllByUserIdOrderByIdDesc(Long userId);
     List<AssessmentAssignment> findAllByChatRoomIdAndAssessmentIdOrderByIdDesc(Long chatRoomId, String assessmentId);
     Optional<AssessmentAssignment> findByPublicId(String publicId);
 

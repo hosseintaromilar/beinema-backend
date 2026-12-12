@@ -57,9 +57,9 @@ public class AssessmentService {
             var viewer = activeUsers.isEmpty() ? null : activeUsers.get(0);
             var summary = viewer == null ? Optional.<Map<String, Object>>empty() : sharedSummary(roomId, d.id(), viewer);
             out.append(d.id()).append(" | ").append(d.title()).append(" | ")
-                    .append(rows.isEmpty() ? "NOT_GIVEN" : completed == 0 ? "IN_PROGRESS" : summary.isPresent() ? "SHARED" : "PRIVATE_OR_WAITING")
+                    .append(rows.isEmpty() ? "NOT_GIVEN" : completed == 0 ? "IN_PROGRESS" : summary.isPresent() ? "JOINT_READY" : "PRIVATE_OR_WAITING")
                     .append('\n');
-            summary.ifPresent(value -> out.append("consented_summary: ").append(value).append('\n'));
+            summary.ifPresent(value -> out.append("joint_summary: ").append(value).append('\n'));
             if (activeUsers.size() == 1) {
                 rows.stream().filter(a -> "COMPLETED".equals(a.getStatus())
                                 && a.getUserId().equals(viewer.getId()))
@@ -68,6 +68,7 @@ public class AssessmentService {
             }
         }
         out.append("Choose at most one relevant NOT_GIVEN assessment at a natural pause. Use kit_test with its id. "
+                + "Once both participants complete it, joint_summary is available to both without an extra sharing step. "
                 + "Never diagnose or give a compatibility percentage. Private responses are not available here.\n");
         return out.toString();
     }
@@ -129,6 +130,35 @@ public class AssessmentService {
                 "version", d.version(), "validationStatus", d.validationStatus())).toList();
     }
 
+    /** A dashboard index built from this user's assignments; no partner's raw answers are loaded. */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> dashboard(User user) {
+        if (!enabled) return List.of();
+        return assignments.findAllByUserIdOrderByIdDesc(user.getId()).stream()
+                .filter(row -> !"WITHDRAWN".equals(row.getStatus()))
+                .filter(row -> rooms.findById(row.getChatRoomId()).isPresent())
+                .map(row -> {
+                    AssessmentCatalog.Definition d = definition(row);
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    item.put("id", row.getPublicId());
+                    item.put("roomId", row.getChatRoomId());
+                    item.put("roomTitle", rooms.findById(row.getChatRoomId()).orElseThrow().getTitle());
+                    item.put("assessmentId", d.id());
+                    item.put("title", d.title());
+                    item.put("kind", d.kind());
+                    item.put("status", row.getStatus());
+                    item.put("answered", answers(row).size());
+                    item.put("total", d.items().size());
+                    item.put("version", d.version());
+                    if ("COMPLETED".equals(row.getStatus())) {
+                        item.put("result", personalResult(d, answers(row)));
+                        sharedSummary(row.getChatRoomId(), d.id(), user)
+                                .ifPresent(value -> item.put("jointSummary", value));
+                    }
+                    return item;
+                }).toList();
+    }
+
     /** Opens the bank's selected test privately for each currently active participant. */
     @Transactional
     public List<AssessmentAssignment> open(Long roomId, String assessmentId) {
@@ -170,16 +200,15 @@ public class AssessmentService {
         out.put("status", row.getStatus());
         out.put("items", d.items().stream().map(i -> Map.of("id", i.id(), "text", i.text(), "domain", i.domain())).toList());
         out.put("responses", answers(row));
-        out.put("shared", row.getConsentAt() != null);
         if ("COMPLETED".equals(row.getStatus())) out.put("result", personalResult(d, answers(row)));
         if ("EXPECTATIONS".equals(d.kind())) {
             Object sensitive = answers(row).get("EX24");
             if (sensitive instanceof Map<?, ?> response && response.get("value") instanceof Number n && n.intValue() <= 2)
                 out.put("privateNotice", "اگر دربارهٔ حق نه گفتن یا فشار در صمیمیت نگرانی داری، لازم نیست در گفت‌وگوی مشترک درباره‌اش توضیح بدهی. می‌توانی جداگانه با فرد مطمئن یا متخصص صحبت کنی.");
         }
-        out.put("sharePreview", "EXPECTATIONS".equals(d.kind())
-                ? "در صورت رضایت هر دو نفر، فقط دستهٔ تفاوت هر موضوع (نزدیک، متفاوت، برجسته یا نامشخص) و اولویت گفتگو دیده می‌شود؛ پاسخ خام، اهمیت فردی و سؤال‌های EX08 و EX24 نمایش داده نمی‌شوند."
-                : "در صورت رضایت هر دو نفر، فقط میانگین کامل هر حوزه و اختلاف توصیفی آن دیده می‌شود؛ پاسخ تک‌سؤال‌ها نمایش داده نمی‌شوند.");
+        out.put("visibilityNote", "EXPECTATIONS".equals(d.kind())
+                ? "وقتی هر دو نفر پاسخ دهند، خلاصهٔ تفاوت موضوع‌ها برای هر دو نمایش داده می‌شود. پاسخ خام، اهمیت فردی و سؤال‌های EX08 و EX24 خصوصی می‌مانند."
+                : "وقتی هر دو نفر پاسخ دهند، میانگین حوزه‌ها برای هر دو نمایش داده می‌شود. پاسخ تک‌سؤال‌ها خصوصی می‌مانند.");
         return out;
     }
 
@@ -242,16 +271,6 @@ public class AssessmentService {
     }
 
     @Transactional
-    public Map<String, Object> consent(Long roomId, String publicId, boolean share, User user) {
-        AssessmentAssignment row = own(roomId, publicId, user, true);
-        if (!"COMPLETED".equals(row.getStatus())) throw error("ASSESSMENT_INCOMPLETE", HttpStatus.CONFLICT, "اول آزمون را کامل کن.");
-        row.setConsentAt(share ? Instant.now() : null);
-        row.setConsentVersion(share ? 1 : null);
-        assignments.save(row);
-        return view(roomId, publicId, user);
-    }
-
-    @Transactional
     public void withdraw(Long roomId, String publicId, User user) {
         AssessmentAssignment row = own(roomId, publicId, user, true);
         row.setResponsesJson("{}");
@@ -288,20 +307,21 @@ public class AssessmentService {
                 "status", "COMPLETED", "domains", domains);
     }
 
-    /** Only aggregate, consented data; never raw responses or sensitive expectation items. */
+    /** Only completed aggregate data; never raw responses or sensitive expectation items. */
     @Transactional(readOnly = true)
     public Optional<Map<String, Object>> sharedSummary(Long roomId, String assessmentId, User viewer) {
-        room(roomId, viewer);
-        var activeIds = participants.findAllByChatRoom(rooms.findById(roomId).orElseThrow()).stream()
+        if (!enabled) return Optional.empty();
+        var chatRoom = rooms.findById(roomId).orElseThrow(() -> error("ROOM_NOT_FOUND", HttpStatus.NOT_FOUND, "گفتگو پیدا نشد."));
+        if (participants.findByChatRoomAndUser(chatRoom, viewer).filter(p -> p.isActiveMember()).isEmpty())
+            throw error("NOT_MEMBER", HttpStatus.FORBIDDEN, "دسترسی به این گفتگو نداری.");
+        var activeIds = participants.findAllByChatRoom(chatRoom).stream()
                 .filter(p -> p.isActiveMember()).map(p -> p.getUser().getId()).toList();
         if (activeIds.size() != 2) return Optional.empty();
         List<AssessmentAssignment> rows = assignments.findAllByChatRoomIdAndAssessmentIdOrderByIdDesc(roomId, assessmentId).stream()
-                .filter(a -> "COMPLETED".equals(a.getStatus()) && a.getConsentAt() != null && activeIds.contains(a.getUserId())).toList();
+                .filter(a -> "COMPLETED".equals(a.getStatus()) && activeIds.contains(a.getUserId())).toList();
         if (rows.size() != 2 || rows.get(0).getUserId().equals(rows.get(1).getUserId())) return Optional.empty();
         if (!rows.get(0).getDefinitionVersion().equals(rows.get(1).getDefinitionVersion())
                 || rows.get(0).getScoringVersion() != rows.get(1).getScoringVersion()) return Optional.empty();
-        if (!Integer.valueOf(1).equals(rows.get(0).getConsentVersion())
-                || !Integer.valueOf(1).equals(rows.get(1).getConsentVersion())) return Optional.empty();
         AssessmentCatalog.Definition d = definition(rows.get(0));
         if ("EXPECTATIONS".equals(d.kind())) {
             Map<String, Object> first = answers(rows.get(0));
@@ -322,7 +342,7 @@ public class AssessmentService {
                         "category", gap <= 1 ? "CLOSE" : gap == 2 ? "DIFFERENT" : "PROMINENT",
                         "priority", gap >= 2 && (importanceA == 3 || importanceB == 3)));
             }
-            return Optional.of(Map.of("assessmentId", d.id(), "consentVersion", 1, "items", comparisons));
+            return Optional.of(Map.of("assessmentId", d.id(), "items", comparisons));
         }
         Map<String, Object> first = personalResult(d, answers(rows.get(0)));
         Map<String, Object> second = personalResult(d, answers(rows.get(1)));
@@ -339,7 +359,7 @@ public class AssessmentService {
                     ? Math.abs(x.doubleValue() - y.doubleValue()) : null);
             domains.put(name.toString(), comparison);
         }
-        return Optional.of(Map.of("assessmentId", d.id(), "consentVersion", 1, "domains", domains));
+        return Optional.of(Map.of("assessmentId", d.id(), "domains", domains));
     }
 
     private static int importance(Object answer) {

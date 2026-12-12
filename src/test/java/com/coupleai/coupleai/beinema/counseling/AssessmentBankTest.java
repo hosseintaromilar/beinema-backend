@@ -12,7 +12,6 @@ import com.coupleai.coupleai.beinema.Repository.ChatRoomRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,6 +19,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -75,7 +75,7 @@ class AssessmentBankTest {
     }
 
     @Test
-    void jointSummaryRequiresBothConsentsAndExcludesSensitiveItems() throws Exception {
+    void jointSummaryRequiresBothCompletedAnswersAndExcludesSensitiveItems() throws Exception {
         var assignmentRepo = mock(AssessmentAssignmentRepository.class);
         var roomRepo = mock(ChatRoomRepository.class);
         var participantRepo = mock(ChatRoomParticipantRepository.class);
@@ -117,18 +117,18 @@ class AssessmentBankTest {
         a.setScoringVersion(1); b.setScoringVersion(1);
         when(assignmentRepo.findAllByChatRoomIdAndAssessmentIdOrderByIdDesc(1L, "beinema_expectations40"))
                 .thenReturn(List.of(a, b));
-        a.setConsentAt(Instant.now());
-        a.setConsentVersion(1);
+        b.setStatus("IN_PROGRESS");
         assertTrue(service.sharedSummary(1L, "beinema_expectations40", firstUser).isEmpty());
-        b.setConsentAt(Instant.now());
-        b.setConsentVersion(1);
+        b.setStatus("COMPLETED");
         var summary = service.sharedSummary(1L, "beinema_expectations40", firstUser).orElseThrow();
         var items = (List<Map<String, Object>>) summary.get("items");
         assertEquals(38, items.size());
         assertFalse(items.stream().anyMatch(item -> "EX08".equals(item.get("id")) || "EX24".equals(item.get("id"))));
         assertEquals("PROMINENT", items.get(0).get("category"));
         assertEquals(true, items.get(0).get("priority"));
-        b.setConsentAt(null);
+        assertThrows(com.coupleai.coupleai.beinema.Exception.QuestionAnswerException.class,
+                () -> service.sharedSummary(1L, "beinema_expectations40", mock(User.class)));
+        b.setStatus("WITHDRAWN");
         assertTrue(service.sharedSummary(1L, "beinema_expectations40", firstUser).isEmpty());
     }
 }
