@@ -111,7 +111,7 @@ public class StatusLineWriter {
                             ObjectMapper mapper,
                             @Value("${metis.base-url}") String baseUrl,
                             @Value("${metis.api-key}") String apiKey,
-                            @Value("${beinema.brain.status-model:deepseek-v4-1-flash-1017}") String model) {
+                            @Value("${beinema.brain.status-model:deepseek-v4-pro}") String model) {
         this.eventHub = eventHub;
         this.mapper = mapper;
         this.baseUrl = baseUrl;

@@ -49,7 +49,6 @@ public class AgentModelService {
 
     /** Only providers the companions' workflows are known to accept. Prices: Metis, dollars per million tokens. */
     public static final List<Option> OPTIONS = List.of(
-            new Option("deepseek", "deepseek-v4-1-flash-1017", "DeepSeek V4.1 Flash", 0.165, 0.66, true, true),
             new Option("deepseek", "deepseek-v4-pro", "DeepSeek V4 Pro", 0.726, 2.178, true, true),
             new Option("anthropic", "claude-haiku-5-5", "Claude Haiku 5.5", 0.11, 0.55, true, true),
             new Option("anthropic", "claude-sonnet-5-5", "Claude Sonnet 5.5", 2.2, 11.0, true, true),

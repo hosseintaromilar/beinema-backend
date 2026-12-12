@@ -79,7 +79,7 @@ public class ImageStudio {
                        @Value("${beinema.blog.image-model:flux-schnell}") String model,
                        @Value("${beinema.images.agent-style}") String agentStyle,
                        @Value("${beinema.images.blog-style}") String blogStyle,
-                       @Value("${beinema.blog.writer-model:deepseek-v4-1-flash-1017}") String textModel) {
+                       @Value("${beinema.blog.writer-model:deepseek-v4-pro}") String textModel) {
         this.textModel = textModel;
         this.mapper = mapper;
         this.fileStorageService = fileStorageService;

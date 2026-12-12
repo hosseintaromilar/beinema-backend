@@ -71,7 +71,7 @@ public class BlogWriter {
                       ObjectMapper mapper,
                       @Value("${metis.base-url}") String baseUrl,
                       @Value("${metis.api-key}") String apiKey,
-                      @Value("${beinema.blog.writer-model:deepseek-v4-1-flash-1017}") String model,
+                      @Value("${beinema.blog.writer-model:deepseek-v4-pro}") String model,
                       @Value("${beinema.blog.daily-enabled:false}") boolean dailyEnabled) throws IOException {
         this.blogService = blogService;
         this.postRepository = postRepository;

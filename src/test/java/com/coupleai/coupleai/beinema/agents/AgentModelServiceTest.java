@@ -39,7 +39,7 @@ class AgentModelServiceTest {
 
     @Test
     void theDirectorKeepsItsJsonAndThinkingIsSwitchedTheWayEachModelAccepts() {
-        JsonNode deepseek = AgentModelService.args(Part.DIRECTOR, option("deepseek-v4-1-flash-1017"), true);
+        JsonNode deepseek = AgentModelService.args(Part.DIRECTOR, option("deepseek-v4-pro"), true);
         assertEquals("json_object", deepseek.path("response_format").path("type").asText());
         assertEquals("enabled", deepseek.path("thinking").path("type").asText());
 

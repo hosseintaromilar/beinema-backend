@@ -18,7 +18,6 @@ public final class LabModels {
     }
 
     public static final List<Model> ALL = List.of(
-            new Model("deepseek", "deepseek-v4-1-flash-1017", "DeepSeek V4.1 Flash (فعلی)", Route.WRAPPER, 0.165, 0.66, 0.0033),
             new Model("deepseek", "deepseek-v4-pro", "DeepSeek V4 Pro", Route.WRAPPER, 0.726, 2.178, 0.0242),
             new Model("anthropic", "claude-haiku-5-5", "Claude Haiku 5.5", Route.WRAPPER, 0.11, 0.55, 0.011),
             new Model("anthropic", "claude-sonnet-5-5", "Claude Sonnet 5.5", Route.WRAPPER, 2.2, 11.0, 0.22),

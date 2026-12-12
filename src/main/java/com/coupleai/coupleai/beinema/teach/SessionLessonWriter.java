@@ -79,7 +79,7 @@ public class SessionLessonWriter {
 
     public SessionLessonWriter(@Value("${metis.base-url}") String baseUrl,
                                @Value("${metis.api-key}") String apiKey,
-                               @Value("${beinema.lessons.writer-model:deepseek-v4-1-flash-1017}") String model) {
+                               @Value("${beinema.lessons.writer-model:deepseek-v4-pro}") String model) {
         this.baseUrl = baseUrl;
         this.apiKey = apiKey;
         this.model = model;
