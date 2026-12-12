@@ -804,7 +804,8 @@ public final class DecisionValidator {
             d.briefDo = "Respond briefly and warmly to the latest message and keep the conversation open.";
             d.briefMustNot.add("do not say that the time is over, that the session ends or that you stop for today");
         }
-        if (ctx.partnersPresent().size() <= 1 && ("WAIT".equals(d.action) || "LISTENING".equals(d.action))
+        if ((ctx.partnersPresent().size() <= 1 || d.toCounselor)
+                && ("WAIT".equals(d.action) || "LISTENING".equals(d.action))
                 && "NONE".equals(d.gov)) {
             // with one person here, every message is to the companion: silence or a bare «I am listening» line
             // after «what?» or a direct question reads as not listening at all

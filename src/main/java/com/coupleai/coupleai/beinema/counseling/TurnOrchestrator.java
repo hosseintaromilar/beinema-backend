@@ -169,7 +169,8 @@ public class TurnOrchestrator {
                 .collect(Collectors.joining("\n"));
         chatRealtimeService.publishAgentTyping(roomId, 9000, written.isEmpty() ? "opening" : "thinking");
         // a small sticker under the message at once, picked with the line; never while safety is in question
-        StatusLineWriter.Early early = trigger != null && !m.screen().high()
+        boolean kit = m.tags() != null && m.tags().contains(ElikaKit.TAG);
+        StatusLineWriter.Early early = !kit && trigger != null && !m.screen().high()
                 && (m.snapshot().safety.level == null || "NONE".equals(m.snapshot().safety.level))
                 ? new StatusLineWriter.Early(trigger, recentReactions(m.recent()))
                 : null;
@@ -191,7 +192,6 @@ public class TurnOrchestrator {
         long plannerMs = System.currentTimeMillis() - plannerStarted;
 
         // 1-2. decide
-        boolean kit = m.tags() != null && m.tags().contains(ElikaKit.TAG);
         java.time.LocalDateTime decisionStarted = java.time.LocalDateTime.now();
         String packet = DirectorPacketBuilder.build(m, null);
         if (kit && coupleTests != null) {
