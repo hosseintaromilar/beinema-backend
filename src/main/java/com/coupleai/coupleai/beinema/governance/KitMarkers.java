@@ -24,8 +24,10 @@ public final class KitMarkers {
     public static final String TEACH = "TEACH";
     /** Elika's dossier of the completed tests (ref map-<roomId>). */
     public static final String MAP = "MAP";
+    /** A private, resumable assignment from Elika's assessment bank. */
+    public static final String ASSESSMENT = "ASSESSMENT";
 
-    private static final Pattern CARD = Pattern.compile("\\[\\[KIT\\|(TEST|RESULT|LESSON|ENDCHECK|MODE|RISK|PICTURE|MARKET|PLAN|BUDGET|TEACH|MAP)=([A-Za-z0-9-]{3,40})\\]\\]\\s*");
+    private static final Pattern CARD = Pattern.compile("\\[\\[KIT\\|(TEST|RESULT|LESSON|ENDCHECK|MODE|RISK|PICTURE|MARKET|PLAN|BUDGET|TEACH|MAP|ASSESSMENT)=([A-Za-z0-9-]{3,40})\\]\\]\\s*");
 
     private KitMarkers() {
     }

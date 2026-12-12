@@ -71,6 +71,7 @@ public class ChatRoomService {
     private final com.coupleai.coupleai.beinema.Repository.ClarifyingQuestionRepository clarifyingQuestionRepository;
     private final com.coupleai.coupleai.beinema.Repository.DirectorDecisionRecordRepository directorDecisionRecordRepository;
     private final com.coupleai.coupleai.beinema.Repository.CoupleTestRepository coupleTestRepository;
+    private final com.coupleai.coupleai.beinema.Repository.AssessmentAssignmentRepository assessmentAssignments;
     private final com.coupleai.coupleai.beinema.Repository.FinanceCardRepository financeCardRepository;
 
     /** The market reports made in a conversation go with it (optional, so tests need not wire it). */
@@ -687,6 +688,7 @@ public class ChatRoomService {
         clarifyingQuestionRepository.deleteAllByChatRoomId(chatRoomId);
         directorDecisionRecordRepository.deleteAllByChatRoomId(chatRoomId);
         coupleTestRepository.deleteAllByChatRoomId(chatRoomId);
+        assessmentAssignments.deleteAllByChatRoomId(chatRoomId);
         financeCardRepository.deleteAllByChatRoomId(chatRoomId);
         if (marketReportService != null) {
             marketReportService.deleteRoom(chatRoomId);

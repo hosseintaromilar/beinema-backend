@@ -73,6 +73,9 @@ public class TurnOrchestrator {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private CoupleTestService coupleTests;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private AssessmentService assessmentBank;
+
     /** The lesson cards of the teaching form; absent in the tests that do not need it. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.coupleai.coupleai.beinema.teach.TeachCardService teachCards;
@@ -193,6 +196,9 @@ public class TurnOrchestrator {
         String packet = DirectorPacketBuilder.build(m, null);
         if (kit && coupleTests != null) {
             packet += coupleTests.forDirector(m);
+        }
+        if (kit && assessmentBank != null && assessmentBank.enabled()) {
+            packet += assessmentBank.forDirector(roomId);
         }
         boolean finance = m.tags() != null && m.tags().contains(FinanceKit.TAG) && financeService != null;
         if (finance) {
@@ -837,6 +843,17 @@ public class TurnOrchestrator {
             } else {
                 notes.add("kit: no dossier before a test is complete");
             }
+            return;
+        }
+        if (assessmentBank != null && assessmentBank.enabled()
+                && assessmentBank.definitionForDecision(d.kitTest).isPresent()) {
+            var definition = assessmentBank.definitionForDecision(d.kitTest).orElseThrow();
+            var opened = assessmentBank.open(m.roomId(), definition.id());
+            for (var assignment : opened) {
+                items.add(new CardItem(KitMarkers.content(KitMarkers.ASSESSMENT, assignment.getPublicId(),
+                        "ارزیابی: " + definition.title()), assignment.getUserId()));
+            }
+            if (opened.isEmpty()) notes.add("assessment: " + definition.id() + " already assigned");
             return;
         }
         ElikaKit.test(d.kitTest).ifPresentOrElse(test -> coupleTests.open(m.roomId(), test.key()).ifPresentOrElse(
