@@ -59,6 +59,13 @@ public class CounselingSnapshot {
         public List<Step> steps = new ArrayList<>();
         public String closing = "";
         public List<String> watch = new ArrayList<>();
+        /** The active professional objective is tracked independently of elapsed time. */
+        public int activeStep;
+        public String pathStatus = "ON_TRACK";
+        public String pathReason = "";
+        public int turnsWithoutProgress;
+        public Long checkedAfterDecision;
+        public List<String> deferredTopics = new ArrayList<>();
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -67,6 +74,9 @@ public class CounselingSnapshot {
         public String aim = "";
         public String stage = "NONE";
         public String who = "BOTH";
+        public String completion = "";
+        public String professionalAction = "";
+        public String status = "PENDING";
     }
 
     public boolean isEmpty() {

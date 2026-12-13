@@ -45,6 +45,7 @@ public final class SessionPlanner {
                 || plan.session == null
                 || plan.session != m.sessionNumber()
                 || replanAfterFeedback(m.snapshot(), plan)
+                || "REPLAN_REQUIRED".equals(plan.pathStatus)
                 || m.notes().stream().anyMatch(note -> note.text().startsWith("ASSESSMENT_JOINT_READY"))
                 || m.minutesUsed() >= plan.madeAtMinute + REPLAN_MINUTES;
     }
@@ -148,6 +149,8 @@ public final class SessionPlanner {
                 step.stage = STAGES.contains(stage) ? stage : "NONE";
                 String who = node.path("who").asText("BOTH").trim().toUpperCase(Locale.ROOT);
                 step.who = WHO.contains(who) ? who : "BOTH";
+                step.completion = PersianText.clip(node.path("completion_condition").asText(""), 240);
+                step.professionalAction = PersianText.clip(node.path("professional_action").asText(""), 240);
                 if (!step.aim.isBlank()) {
                     plan.steps.add(step);
                 }
@@ -172,15 +175,18 @@ public final class SessionPlanner {
         }
         StringBuilder out = new StringBuilder(render(plan));
         String now = "now: minute " + m.minutesUsed() + " of " + m.minutesPlanned();
-        CounselingSnapshot.Step current = plan.steps.stream()
-                .filter(step -> step.untilMinute == null || step.untilMinute >= m.minutesUsed())
-                .findFirst()
-                .orElse(null);
+        CounselingSnapshot.Step current = plan.activeStep < plan.steps.size() ? plan.steps.get(plan.activeStep) : null;
         if (m.minutesUsed() >= m.minutesPlanned()) {
             now += "; the planned time is over: close the session now (see closing)";
         } else if (current != null) {
             now += "; current step: " + current.aim;
         }
+        out.append("path_status: ").append(plan.pathStatus).append("; turns_without_progress: ")
+                .append(plan.turnsWithoutProgress).append('\n');
+        if (plan.pathReason != null && !plan.pathReason.isBlank()) out.append("path_evidence: ").append(plan.pathReason).append('\n');
+        if ("STALLED".equals(plan.pathStatus)) out.append("next move: briefly name the lack of progress, then choose a concrete professional action for the current goal. Do not merely listen again.\n");
+        if ("DRIFTING".equals(plan.pathStatus)) out.append("next move: connect the live topic to the current objective, or gently park it if the connection is weak.\n");
+        if ("OFF_TRACK".equals(plan.pathStatus)) out.append("next move: acknowledge the topic, park it if appropriate, and offer a gentle return to the agreed objective; respect refusal.\n");
         return out.append(now).append('\n').toString();
     }
 
@@ -192,7 +198,9 @@ public final class SessionPlanner {
             out.append(index++).append(". ")
                     .append(step.untilMinute == null ? "" : "by minute " + step.untilMinute + ": ")
                     .append(step.aim)
-                    .append(" [").append(step.stage).append(", ").append(step.who).append("]\n");
+                    .append(" [").append(step.stage).append(", ").append(step.who).append(", ").append(step.status).append("]\n");
+            if (step.completion != null && !step.completion.isBlank()) out.append("  completion: ").append(step.completion).append('\n');
+            if (step.professionalAction != null && !step.professionalAction.isBlank()) out.append("  action: ").append(step.professionalAction).append('\n');
         }
         if (!plan.closing.isBlank()) {
             out.append("closing: ").append(plan.closing).append('\n');

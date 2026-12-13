@@ -129,6 +129,13 @@ public final class DecisionValidator {
         // after the brief: the teaching form may replace it with finding out what they do first
         readLesson(root.path("lesson"), d, ctx);
         d.reviewIf = strings(root.path("review_if"), 5, 240);
+        JsonNode path = root.path("professional_path");
+        d.professionalPathReported = path.isObject();
+        String outcome = path.path("step_outcome").asText("UNCHANGED").trim().toUpperCase(Locale.ROOT);
+        if (Set.of("UNCHANGED", "PROGRESSED", "COMPLETED", "TANGENT", "BLOCKED", "REPLAN").contains(outcome)) {
+            d.planStepOutcome = outcome;
+        }
+        d.planStepEvidence = PersianText.clip(path.path("evidence").asText(""), 240);
         readSafety(root.path("safety"), d, ctx);
         readQuestion(root.path("question"), d, ctx);
         enforceSafety(d, ctx);

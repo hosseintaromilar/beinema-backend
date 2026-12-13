@@ -126,6 +126,7 @@ public final class SnapshotUpdater {
         }
         s.reviewIf = new ArrayList<>(d.reviewIf);
         s.lastAnalysisKinds = new ArrayList<>(d.kinds);
+        ProfessionalPathMonitor.apply(s, d, decisionId);
     }
 
     private static void transition(CounselingSnapshot s, String now, String what, String from, String to, String reason, Long decision) {

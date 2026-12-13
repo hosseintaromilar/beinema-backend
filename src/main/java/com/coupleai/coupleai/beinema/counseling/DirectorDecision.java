@@ -102,6 +102,10 @@ public class DirectorDecision {
     public List<Long> briefReferTo = new ArrayList<>();
 
     public List<String> reviewIf = new ArrayList<>();
+    /** Explicit evidence about the active session objective, supplied by the director. */
+    public String planStepOutcome = "UNCHANGED";
+    public String planStepEvidence = "";
+    public boolean professionalPathReported;
 
     // safety
     public String safetyLevel = "NONE";
