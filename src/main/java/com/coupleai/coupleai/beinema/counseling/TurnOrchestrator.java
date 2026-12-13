@@ -188,18 +188,20 @@ public class TurnOrchestrator {
 
         // 0. the session manager plans the session at its start and again every so often
         long plannerStarted = System.currentTimeMillis();
-        SessionPlanner.refresh(m, brain);
+        String assessmentContext = "";
+        if (kit && coupleTests != null) {
+            assessmentContext += coupleTests.forDirector(m);
+        }
+        if (kit && assessmentBank != null && assessmentBank.enabled()) {
+            assessmentContext += assessmentBank.forDirector(roomId);
+        }
+        SessionPlanner.refresh(m, brain, assessmentContext);
         long plannerMs = System.currentTimeMillis() - plannerStarted;
 
         // 1-2. decide
         java.time.LocalDateTime decisionStarted = java.time.LocalDateTime.now();
         String packet = DirectorPacketBuilder.build(m, null);
-        if (kit && coupleTests != null) {
-            packet += coupleTests.forDirector(m);
-        }
-        if (kit && assessmentBank != null && assessmentBank.enabled()) {
-            packet += assessmentBank.forDirector(roomId);
-        }
+        packet += assessmentContext;
         boolean finance = m.tags() != null && m.tags().contains(FinanceKit.TAG) && financeService != null;
         if (finance) {
             packet += financeService.forDirector(m);
@@ -243,6 +245,21 @@ public class TurnOrchestrator {
         if (!kit && d.lessonId != null && d.lessonId.startsWith(ElikaKit.LESSON_PREFIX)) {
             d.action = "RESPOND";
             d.lessonId = null;
+        }
+        if (kit && d.kitTest != null && !"DOSSIER".equals(d.kitTest)
+                && "NONE".equals(d.safetyLevel) && "NONE".equals(d.gov)) {
+            long remaining = Math.max(0, (long) m.minutesPlanned() - m.minutesUsed());
+            int needed = ElikaAssessmentTiming.minimumMinutes(d.kitTest, assessmentBank);
+            if (remaining < needed) {
+                d.notes.add("kit: questionnaire deferred; remaining " + remaining + " min, needed " + needed);
+                d.kitTest = null;
+                d.action = "SUMMARIZE";
+                d.route = "SPEAK";
+                d.briefDo = "There is not enough session time to finish and interpret a questionnaire. "
+                        + "Give a concrete summary of what was learned today, one important uncertainty, "
+                        + "and say the questionnaire can be considered later if they want it.";
+                d.briefMustNot.add("do not claim a questionnaire was sent or started");
+            }
         }
 
         // 3. store decision and memory
@@ -405,6 +422,15 @@ public class TurnOrchestrator {
         // a lesson card goes to its one reader in any companion that teaches; the rest of the kit is Elika's
         if (kit || d.teachCardId != null) {
             addKitCards(m, d, items, notes);
+        }
+        if (kit && d.kitTest != null && !"DOSSIER".equals(d.kitTest) && d.teachCardId == null
+                && "NONE".equals(d.safetyLevel) && "NONE".equals(d.gov)) {
+            items = kitTestCardsFirst(items);
+            if (items.isEmpty()) {
+                notes.add("kit: selected questionnaire had no deliverable card");
+                items = new ArrayList<>(List.of(new TextItem(new ReplySegments.Segment(
+                        "کارت پرسش‌نامهٔ جدید این نوبت باز نشد. فعلاً گفت‌وگومون رو ادامه بدیم.", 0), false)));
+            }
         }
         if (finance && !m.receiptInTurn()) {
             addFinanceCards(m, d, items, notes);
@@ -818,7 +844,18 @@ public class TurnOrchestrator {
         return true;
     }
 
-    /** A lesson's card comes before her words about it; a test's card after her invitation. */
+    /** A questionnaire card must be visible before the voice can refer to it as sent. */
+    static List<Item> kitTestCardsFirst(List<Item> items) {
+        List<Item> cards = items.stream().filter(item -> item instanceof CardItem card
+                && (KitMarkers.TEST.equals(KitMarkers.kind(card.content()))
+                || KitMarkers.ASSESSMENT.equals(KitMarkers.kind(card.content())))).toList();
+        if (cards.isEmpty()) return List.of();
+        List<Item> ordered = new ArrayList<>(cards);
+        ordered.addAll(items.stream().filter(item -> !cards.contains(item)).toList());
+        return ordered;
+    }
+
+    /** A lesson's card comes before her words about it; an assessment is delivered before its invitation. */
     private void addKitCards(TurnMaterial m, DirectorDecision d, List<Item> items, List<String> notes) {
         if (d.teachCardId != null) {
             items.add(new CardItem(KitMarkers.content(KitMarkers.TEACH, d.teachCardId, "درس: " + d.teachCardTitle),
@@ -851,13 +888,13 @@ public class TurnOrchestrator {
             var opened = assessmentBank.open(m.roomId(), definition.id());
             for (var assignment : opened) {
                 items.add(new CardItem(KitMarkers.content(KitMarkers.ASSESSMENT, assignment.getPublicId(),
-                        "ارزیابی: " + definition.title()), assignment.getUserId()));
+                        "پرسش‌نامهٔ اکتشافی: " + definition.title()), assignment.getUserId()));
             }
             if (opened.isEmpty()) notes.add("assessment: " + definition.id() + " already assigned");
             return;
         }
         ElikaKit.test(d.kitTest).ifPresentOrElse(test -> coupleTests.open(m.roomId(), test.key()).ifPresentOrElse(
-                opened -> items.add(new CardItem(KitMarkers.content(KitMarkers.TEST, opened.getPublicId(), "آزمون: " + test.title()))),
+                opened -> items.add(new CardItem(KitMarkers.content(KitMarkers.TEST, opened.getPublicId(), "پرسش‌نامهٔ اکتشافی: " + test.title()))),
                 () -> notes.add("kit: " + test.key() + " was already given")),
                 () -> notes.add("kit: unknown test " + d.kitTest));
     }

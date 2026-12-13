@@ -51,6 +51,8 @@ public class CounselingSnapshot {
         public Integer session;
         /** The session minute the plan was made at; it is made again after some time. */
         public long madeAtMinute;
+        /** Last decision already reflected in this plan, so dissatisfaction does not trigger a loop. */
+        public Long madeAfterDecision;
         public String goal = "";
         public List<Step> steps = new ArrayList<>();
         public String closing = "";

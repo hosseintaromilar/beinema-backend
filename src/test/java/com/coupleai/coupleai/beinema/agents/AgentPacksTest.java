@@ -16,7 +16,7 @@ class AgentPacksTest {
 
     private static final String POURIA = "5ffd2576-20df-422d-af61-f9d1dfff8d4a";
     private static final String RAHA = "2df79424-556e-4215-92d5-28f51ffaff1f";
-    private static final String ELIKA = "21f80899-1667-4fe3-8d69-b7e98a7d015c";
+    private static final String ELIKA = "f3652328-11a4-4ea5-9d62-458631855cc7";
     private static final String NADER = "00f32c71-539e-4b87-871b-5dbb0f7bd59c";
     private static final String RAHELEH = "2a31c5a8-503a-4590-bb5a-fbb3107278ce";
     private static final String NINA = "9f27a118-8685-4072-8d43-85b509dcf71e";

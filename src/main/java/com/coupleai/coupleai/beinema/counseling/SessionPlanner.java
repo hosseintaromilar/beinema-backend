@@ -44,18 +44,34 @@ public final class SessionPlanner {
         return plan == null
                 || plan.session == null
                 || plan.session != m.sessionNumber()
+                || replanAfterFeedback(m.snapshot(), plan)
+                || m.notes().stream().anyMatch(note -> note.text().startsWith("ASSESSMENT_JOINT_READY"))
                 || m.minutesUsed() >= plan.madeAtMinute + REPLAN_MINUTES;
     }
 
+    /** A user correction or failed previous move changes the agenda before the next decision. */
+    static boolean replanAfterFeedback(CounselingSnapshot snapshot, CounselingSnapshot.SessionPlan plan) {
+        if (snapshot.lastMoves.isEmpty()) return false;
+        CounselingSnapshot.Move last = snapshot.lastMoves.get(snapshot.lastMoves.size() - 1);
+        if (last.decision == null || (plan.madeAfterDecision != null && last.decision <= plan.madeAfterDecision))
+            return false;
+        return "UNHELPFUL".equals(last.effect)
+                || snapshot.lastAnalysisKinds.contains("RESISTANCE")
+                || snapshot.lastAnalysisKinds.contains("WANT_CHANGE");
+    }
+
     /** Makes the plan when it is due; the old plan stays when the lane fails. */
-    static void refresh(TurnMaterial m, BrainGateway brain) {
+    static void refresh(TurnMaterial m, BrainGateway brain, String assessmentContext) {
         if (!due(m)) {
             return;
         }
         try {
-            BrainGateway.Reply reply = brain.forRoom(m.room()).planner(packet(m));
+            BrainGateway.Reply reply = brain.forRoom(m.room()).planner(packet(m, assessmentContext));
             CounselingSnapshot.SessionPlan plan = parse(reply.text(), m);
             if (plan != null) {
+                if (!m.snapshot().lastMoves.isEmpty()) {
+                    plan.madeAfterDecision = m.snapshot().lastMoves.get(m.snapshot().lastMoves.size() - 1).decision;
+                }
                 m.snapshot().sessionPlan = plan;
             }
         } catch (RuntimeException exception) {
@@ -63,7 +79,7 @@ public final class SessionPlanner {
         }
     }
 
-    static String packet(TurnMaterial m) {
+    static String packet(TurnMaterial m, String assessmentContext) {
         StringBuilder out = new StringBuilder();
         out.append("[TURN]\n")
                 .append("session=").append(m.sessionNumber())
@@ -77,6 +93,9 @@ public final class SessionPlanner {
         out.append("[MILESTONES]\n").append(DirectorPacketBuilder.milestones(m));
         out.append("[MEMORY]\n").append(DirectorPacketBuilder.memory(m));
         out.append("[INTENTS]\n").append(DirectorPacketBuilder.intents(m.intents()));
+        if (assessmentContext != null && !assessmentContext.isBlank()) {
+            out.append(assessmentContext).append('\n');
+        }
         CounselingSnapshot.SessionPlan previous = m.snapshot().sessionPlan;
         if (previous != null && previous.session != null && previous.session == m.sessionNumber()) {
             out.append("[PREVIOUS_PLAN]\n").append(render(previous));

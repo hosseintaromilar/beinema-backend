@@ -107,7 +107,7 @@ public class CoupleTestService {
                 .chatRoom(room)
                 .senderType(MessageSenderType.USER)
                 .senderId(user.getId())
-                .content("آزمون «" + definition.title() + "» رو جواب دادم.")
+                .content("پرسش‌نامهٔ اکتشافی «" + definition.title() + "» رو جواب دادم.")
                 .status(MessageStatus.SENT)
                 .sequenceNumber(next)
                 .build();

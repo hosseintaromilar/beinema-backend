@@ -27,6 +27,7 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class AssessmentService {
+    public record Completion(Map<String, Object> view, boolean jointReadyNow, String assessmentId) {}
     private final AssessmentCatalog catalog;
     private final AssessmentAssignmentRepository assignments;
     private final ChatRoomRepository rooms;
@@ -50,8 +51,9 @@ public class AssessmentService {
         StringBuilder out = new StringBuilder("\n[ASSESSMENT_BANK]\n");
         var activeUsers = participants.findAllByChatRoom(rooms.findById(roomId).orElseThrow()).stream()
                 .filter(p -> p.isActiveMember()).map(p -> p.getUser()).toList();
+        var activeIds = activeUsers.stream().map(User::getId).toList();
         for (var d : catalog.all()) {
-            var rows = assignments.findAllByChatRoomIdAndAssessmentIdOrderByIdDesc(roomId, d.id()).stream()
+            var rows = latestRows(roomId, d.id(), activeIds).stream()
                     .filter(a -> !"WITHDRAWN".equals(a.getStatus())).toList();
             long completed = rows.stream().filter(a -> "COMPLETED".equals(a.getStatus())).count();
             var viewer = activeUsers.isEmpty() ? null : activeUsers.get(0);
@@ -257,17 +259,22 @@ public class AssessmentService {
     }
 
     @Transactional
-    public Map<String, Object> complete(Long roomId, String publicId, User user) {
+    public Completion complete(Long roomId, String publicId, User user) {
+        // Serialize both participants' completions so the joint-ready transition occurs once.
+        rooms.lockForReceipt(roomId).orElseThrow(() -> error("ROOM_NOT_FOUND", HttpStatus.NOT_FOUND, "گفتگو پیدا نشد."));
         AssessmentAssignment row = own(roomId, publicId, user, true);
-        if ("COMPLETED".equals(row.getStatus())) return view(roomId, publicId, user);
+        if ("COMPLETED".equals(row.getStatus()))
+            return new Completion(view(roomId, publicId, user), false, row.getAssessmentId());
         if ("WITHDRAWN".equals(row.getStatus())) throw error("ASSESSMENT_CLOSED", HttpStatus.CONFLICT, "این آزمون بسته شده است.");
         AssessmentCatalog.Definition d = definition(row);
         if (!answers(row).keySet().containsAll(d.items().stream().map(AssessmentCatalog.Item::id).toList()))
             throw error("ASSESSMENT_INCOMPLETE", HttpStatus.BAD_REQUEST, "به همهٔ سؤال‌ها جواب بده یا آن‌ها را رد کن.");
+        boolean alreadyJoint = sharedSummary(roomId, d.id(), user).isPresent();
         row.setStatus("COMPLETED");
         row.setCompletedAt(Instant.now());
-        assignments.save(row);
-        return view(roomId, publicId, user);
+        assignments.saveAndFlush(row);
+        boolean jointReadyNow = !alreadyJoint && sharedSummary(roomId, d.id(), user).isPresent();
+        return new Completion(view(roomId, publicId, user), jointReadyNow, d.id());
     }
 
     @Transactional
@@ -317,8 +324,10 @@ public class AssessmentService {
         var activeIds = participants.findAllByChatRoom(chatRoom).stream()
                 .filter(p -> p.isActiveMember()).map(p -> p.getUser().getId()).toList();
         if (activeIds.size() != 2) return Optional.empty();
-        List<AssessmentAssignment> rows = assignments.findAllByChatRoomIdAndAssessmentIdOrderByIdDesc(roomId, assessmentId).stream()
-                .filter(a -> "COMPLETED".equals(a.getStatus()) && activeIds.contains(a.getUserId())).toList();
+        // The newest assignment is authoritative for each person. A withdrawn or
+        // unfinished replacement must not expose an older completed result.
+        List<AssessmentAssignment> rows = latestRows(roomId, assessmentId, activeIds).stream()
+                .filter(a -> "COMPLETED".equals(a.getStatus())).toList();
         if (rows.size() != 2 || rows.get(0).getUserId().equals(rows.get(1).getUserId())) return Optional.empty();
         if (!rows.get(0).getDefinitionVersion().equals(rows.get(1).getDefinitionVersion())
                 || rows.get(0).getScoringVersion() != rows.get(1).getScoringVersion()) return Optional.empty();
@@ -360,6 +369,14 @@ public class AssessmentService {
             domains.put(name.toString(), comparison);
         }
         return Optional.of(Map.of("assessmentId", d.id(), "domains", domains));
+    }
+
+    private List<AssessmentAssignment> latestRows(Long roomId, String assessmentId, List<Long> activeIds) {
+        Map<Long, AssessmentAssignment> latest = new LinkedHashMap<>();
+        assignments.findAllByChatRoomIdAndAssessmentIdOrderByIdDesc(roomId, assessmentId).stream()
+                .filter(a -> activeIds.contains(a.getUserId()))
+                .forEach(a -> latest.putIfAbsent(a.getUserId(), a));
+        return new ArrayList<>(latest.values());
     }
 
     private static int importance(Object answer) {

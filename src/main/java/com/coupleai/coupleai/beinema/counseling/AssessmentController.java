@@ -21,6 +21,8 @@ import java.util.Map;
 public class AssessmentController {
     private final AssessmentService service;
     private final CurrentUserService currentUser;
+    private final TurnRunner turnRunner;
+    private final com.coupleai.coupleai.beinema.Repository.ChatRoomRepository rooms;
 
     @GetMapping
     public List<Map<String, Object>> catalog(@PathVariable Long chatRoomId) {
@@ -40,7 +42,13 @@ public class AssessmentController {
 
     @PostMapping("/{assignmentId}/complete")
     public Map<String, Object> complete(@PathVariable Long chatRoomId, @PathVariable String assignmentId) {
-        return service.complete(chatRoomId, assignmentId, currentUser.getCurrentUser());
+        var completed = service.complete(chatRoomId, assignmentId, currentUser.getCurrentUser());
+        if (completed.jointReadyNow() && rooms.findById(chatRoomId).filter(room -> room.getSessionStartedAt() != null
+                && !Boolean.FALSE.equals(room.getSessionActive()) && room.getSessionPausedAt() == null).isPresent()) {
+            turnRunner.momentAsync(chatRoomId, "ASSESSMENT_JOINT_READY id=" + completed.assessmentId()
+                    + "; use the current [ASSESSMENT_BANK] joint_summary, not earlier completion guesses");
+        }
+        return completed.view();
     }
 
     @DeleteMapping("/{assignmentId}")
