@@ -29,6 +29,7 @@ public record TurnMaterial(
         CounselingState state,
         CounselingSnapshot snapshot,
         List<ClientIntent> intents,
+        List<com.coupleai.coupleai.beinema.Entity.CognitiveFinding> findings,
         List<ClarifyingQuestion> openQuestions,
         List<ClarifyingQuestion> answered,
         long questionsThisSession,

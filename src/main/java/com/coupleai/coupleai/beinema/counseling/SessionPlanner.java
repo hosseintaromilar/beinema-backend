@@ -93,6 +93,7 @@ public final class SessionPlanner {
         out.append("[MILESTONES]\n").append(DirectorPacketBuilder.milestones(m));
         out.append("[MEMORY]\n").append(DirectorPacketBuilder.memory(m));
         out.append("[INTENTS]\n").append(DirectorPacketBuilder.intents(m.intents()));
+        out.append("[COGNITIVE_PROFILE]\n").append(DirectorPacketBuilder.findings(m));
         if (assessmentContext != null && !assessmentContext.isBlank()) {
             out.append(assessmentContext).append('\n');
         }

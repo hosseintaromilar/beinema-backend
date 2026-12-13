@@ -34,7 +34,8 @@ class MessageDeletionServiceTest {
     private final ChatFileService files = mock(ChatFileService.class);
     private final ChatRoomEventHub hub = mock(ChatRoomEventHub.class);
     private final MessageDeletionService service = new MessageDeletionService(messages, participants, users, files, hub,
-            mock(com.coupleai.coupleai.beinema.Repository.DeletionLogRepository.class));
+            mock(com.coupleai.coupleai.beinema.Repository.DeletionLogRepository.class),
+            mock(com.coupleai.coupleai.beinema.Repository.CognitiveFindingRepository.class));
 
     private final ChatRoom room = new ChatRoom();
     private final User me = new User();

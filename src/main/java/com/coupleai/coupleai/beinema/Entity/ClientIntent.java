@@ -31,6 +31,10 @@ public class ClientIntent extends BaseEntity {
     @Column(name = "participant_user_id", nullable = false)
     private Long participantUserId;
 
+    /** SHARED only if both participants were active when this interpretation was recorded. Null is private. */
+    @Column(name = "visibility", length = 8)
+    private String visibility;
+
     /** OWNER or MEMBER, as the director names the partners. */
     @Column(name = "participant_role", length = 10, nullable = false)
     private String participantRole;

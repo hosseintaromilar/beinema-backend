@@ -45,7 +45,8 @@ public class AssessmentController {
         var completed = service.complete(chatRoomId, assignmentId, currentUser.getCurrentUser());
         if (completed.jointReadyNow() && rooms.findById(chatRoomId).filter(room -> room.getSessionStartedAt() != null
                 && !Boolean.FALSE.equals(room.getSessionActive()) && room.getSessionPausedAt() == null).isPresent()) {
-            turnRunner.momentAsync(chatRoomId, "ASSESSMENT_JOINT_READY id=" + completed.assessmentId()
+            turnRunner.momentAsync(chatRoomId, "assessment:" + assignmentId + ":joint-ready",
+                    "ASSESSMENT_JOINT_READY id=" + completed.assessmentId()
                     + "; use the current [ASSESSMENT_BANK] joint_summary, not earlier completion guesses");
         }
         return completed.view();

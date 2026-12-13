@@ -83,6 +83,8 @@ class FakeRoom {
     final SessionLifecycleService sessions = mock(SessionLifecycleService.class);
     final ParticipationPauseService pauses = mock(ParticipationPauseService.class);
     final PersonMilestoneRepository milestoneRepository = mock(PersonMilestoneRepository.class);
+    final com.coupleai.coupleai.beinema.Repository.CognitiveFindingRepository findingRepository =
+            mock(com.coupleai.coupleai.beinema.Repository.CognitiveFindingRepository.class);
     final List<PersonMilestone> milestones = new ArrayList<>();
 
     final ScriptedBrain brain = new ScriptedBrain();
@@ -168,11 +170,11 @@ class FakeRoom {
             return call.getArgument(0);
         });
         when(milestoneRepository.findAllByChatRoomIdOrderByIdAsc(ROOM)).thenAnswer(call -> new ArrayList<>(milestones));
-        loader = new TurnMaterialLoader(rooms, participants, messageRepository, attachments, intentRepository, questionRepository,
+        loader = new TurnMaterialLoader(rooms, participants, messageRepository, attachments, intentRepository, findingRepository, questionRepository,
                 decisionRepository, stateStore, new KnowledgeRetriever(new KnowledgeBase()), inbox, config, milestoneRepository, agents,
                 new com.coupleai.coupleai.beinema.market.MarketDataService());
         persistence = new TurnPersistence(decisionRepository, stateRepository, stateStore, intentRepository, ledger, questionService,
-                milestoneRepository);
+                milestoneRepository, findingRepository);
         orchestrator = new TurnOrchestrator(loader, brain, config, persistence, questionService, realtime, eventHub, pauses,
                 rooms, agents, decisionRepository, inbox);
         orchestrator.pacing = false;
@@ -222,6 +224,7 @@ class FakeRoom {
         intent.setInterpretation("wants evenings without a fight");
         intent.setEpistemic(com.coupleai.coupleai.beinema.Enum.IntentEpistemic.CONFIRMED_BY_CLIENT);
         intent.setStatus(com.coupleai.coupleai.beinema.Enum.IntentStatus.CONFIRMED);
+        intent.setVisibility("SHARED");
         intent.setConfidence(0.9);
         intent.setImportance("HIGH");
         keep(intents, intent);

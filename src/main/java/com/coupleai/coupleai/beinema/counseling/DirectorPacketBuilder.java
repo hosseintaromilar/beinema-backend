@@ -60,6 +60,7 @@ public final class DirectorPacketBuilder {
         out.append("[MILESTONES]\n").append(milestones(m));
         out.append("[SESSION_PLAN]\n").append(SessionPlanner.forDirector(m));
         out.append("[INTENTS]\n").append(intents(m.intents()));
+        out.append("[COGNITIVE_PROFILE]\n").append(findings(m));
         out.append("[OPEN_QUESTIONS]\n").append(openQuestions(m));
         if (!m.answered().isEmpty()) {
             out.append("[ANSWER]\n").append(answers(m));
@@ -199,6 +200,21 @@ public final class DirectorPacketBuilder {
     }
 
     /** The name the couple gave the room: often a hint of why they came. */
+    static String findings(TurnMaterial m) {
+        if (m.findings().isEmpty()) return "none\n";
+        StringBuilder out = new StringBuilder();
+        var rows = m.findings();
+        for (var finding : rows.subList(Math.max(0, rows.size() - 24), rows.size())) {
+            out.append("f").append(finding.getId()).append(" | ").append(finding.getDomain())
+                    .append(" | ").append(finding.getKind()).append(" | ")
+                    .append(finding.getParticipantUserId() == null ? "RELATIONSHIP" : "PERSON")
+                    .append(" | ").append(finding.getReviewStatus())
+                    .append(" | source=#").append(finding.getSourceMessageId())
+                    .append(" | ").append(PersianText.clip(finding.getStatement(), 240)).append('\n');
+        }
+        return out.toString();
+    }
+
     static String roomTitle(TurnMaterial m) {
         String title = m.room() == null ? null : m.room().getTitle();
         return title == null || title.isBlank() ? "-" : "\"" + PersianText.clip(title, 120).replace('\n', ' ') + "\"";

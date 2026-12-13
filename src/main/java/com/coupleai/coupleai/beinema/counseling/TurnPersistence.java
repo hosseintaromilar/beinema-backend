@@ -37,6 +37,7 @@ public class TurnPersistence {
     private final IntentLedger ledger;
     private final QuestionService questionService;
     private final com.coupleai.coupleai.beinema.Repository.PersonMilestoneRepository milestoneRepository;
+    private final com.coupleai.coupleai.beinema.Repository.CognitiveFindingRepository findingRepository;
 
     /** What the rest of the turn needs: ids, and the readings of a question in option order. */
     public record Stored(Long decisionId, Long questionId, String questionPublicId, Map<Long, String> readings,
@@ -80,6 +81,23 @@ public class TurnPersistence {
         List<ClarifyingQuestion> changed = new ArrayList<>();
 
         if (status == DecisionStatus.DONE) {
+            findingRepository.deleteAllByCreatedDecisionId(decisionId);
+            for (DirectorDecision.FindingOp op : d.findings) {
+                Long participantId = "BOTH".equals(op.participant) ? null : m.userIdOf(op.participant);
+                if (!"BOTH".equals(op.participant) && participantId == null) continue;
+                com.coupleai.coupleai.beinema.Entity.CognitiveFinding finding =
+                        new com.coupleai.coupleai.beinema.Entity.CognitiveFinding();
+                finding.setChatRoomId(m.roomId());
+                finding.setParticipantUserId(participantId);
+                finding.setDomain(op.domain);
+                finding.setKind(op.kind);
+                finding.setStatement(op.statement);
+                finding.setSourceMessageId(op.sourceMessageId);
+                finding.setCreatedDecisionId(decisionId);
+                finding.setVisibility(m.partners().size() == 2 ? "SHARED" : "PRIVATE");
+                finding.setReviewStatus("HYPOTHESIS".equals(op.kind) ? "NEEDS_REVIEW" : "INITIAL");
+                findingRepository.save(finding);
+            }
             Map<String, Long> userIdByRole = new HashMap<>();
             m.partners().forEach(partner -> userIdByRole.put(partner.role(), partner.userId()));
             List<DirectorDecision.IntentOp> fresh = withoutDuplicates(d, m.intents());
@@ -154,6 +172,8 @@ public class TurnPersistence {
             state.setLastProcessedMessageId(java.util.Collections.max(m.messagesById().keySet()));
         }
         state.setSessionNumber(m.sessionNumber());
+        snapshot.visibilityScope = m.partners().size() == 2 ? "SHARED"
+                : m.partners().size() == 1 ? "SOLO:" + m.partners().get(0).userId() : "NONE";
         stateStore.save(state, snapshot);
 
         record.setAcceptedJson(CounselingStateStore.json(d));

@@ -49,6 +49,7 @@ public class IntentLedger {
             ClientIntent intent = new ClientIntent();
             intent.setChatRoomId(roomId);
             intent.setParticipantUserId(userId);
+            intent.setVisibility(userIdByRole.size() == 2 ? "SHARED" : "PRIVATE");
             intent.setParticipantRole(op.participant);
             intent.setKind(IntentKind.valueOf(op.kind));
             intent.setQuote(op.quote);

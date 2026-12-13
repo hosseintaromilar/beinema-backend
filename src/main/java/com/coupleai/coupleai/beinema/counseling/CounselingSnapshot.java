@@ -19,6 +19,8 @@ import java.util.Map;
 public class CounselingSnapshot {
 
     public int schema = 1;
+    /** SHARED or SOLO:<user id>. Old snapshots without a scope are treated as private on partner entry. */
+    public String visibilityScope;
     public String goal = "";
     public String thread = "";
     public Map<String, String> focus = new LinkedHashMap<>();

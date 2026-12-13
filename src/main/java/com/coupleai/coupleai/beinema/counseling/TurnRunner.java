@@ -16,17 +16,35 @@ public class TurnRunner {
     private final TurnOrchestrator orchestrator;
     private final RoomTurnLock roomTurnLock;
     private final TurnInbox inbox;
+    private final com.coupleai.coupleai.beinema.Repository.CounselingEventRepository events;
+    private final com.coupleai.coupleai.beinema.Repository.ChatRoomRepository rooms;
+
+    /** A crash after storing an event cannot leave it stranded in a process-local queue. */
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 30000)
+    public void recoverPendingEvents() {
+        for (Long roomId : events.findPendingRoomIds()) {
+            var room = rooms.findById(roomId).orElse(null);
+            if (room == null || room.getStatus() == com.coupleai.coupleai.beinema.Enum.ChatRoomStatus.ENDED) {
+                inbox.processed(roomId, null, inbox.peek(roomId));
+                continue;
+            }
+            runAsync(roomId);
+        }
+    }
 
     /**
      * A moment of the session (it opened, a partner entered): the note waits in
      * the inbox and the director decides what the counselor says, as in any turn.
      */
     public void momentAsync(Long roomId, String note) {
+        momentAsync(roomId, java.util.UUID.randomUUID().toString(), note);
+    }
+
+    public void momentAsync(Long roomId, String eventKey, String note) {
         if (roomId == null || note == null || note.isBlank()) {
             return;
         }
-        inbox.add(roomId, null, note);
-        runAsync(roomId);
+        if (inbox.add(roomId, null, eventKey, note)) runAsync(roomId);
     }
 
     public void runAsync(Long roomId) {

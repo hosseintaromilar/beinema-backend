@@ -46,6 +46,7 @@ public class TurnMaterialLoader {
     private final MessageRepository messageRepository;
     private final MessageAttachmentRepository attachmentRepository;
     private final ClientIntentRepository intentRepository;
+    private final com.coupleai.coupleai.beinema.Repository.CognitiveFindingRepository findingRepository;
     private final ClarifyingQuestionRepository questionRepository;
     private final DirectorDecisionRecordRepository decisionRepository;
     private final CounselingStateStore stateStore;
@@ -71,10 +72,11 @@ public class TurnMaterialLoader {
 
         // partners
         List<TurnMaterial.Partner> partners = new ArrayList<>();
+        List<ChatRoomParticipant> memberships = participantRepository.findAllByChatRoom(room);
         Map<Long, String> roleByUserId = new HashMap<>();
         Map<String, String> namesByRole = new HashMap<>();
         Instant now = Instant.now();
-        for (ChatRoomParticipant participant : participantRepository.findAllByChatRoom(room)) {
+        for (ChatRoomParticipant participant : memberships) {
             if (participant.getUser() == null) {
                 continue;
             }
@@ -95,11 +97,17 @@ public class TurnMaterialLoader {
 
         // memory
         CounselingState state = stateStore.load(roomId);
-        CounselingSnapshot snapshot = CounselingStateStore.snapshot(state);
+        CounselingSnapshot snapshot = visibleSnapshot(CounselingStateStore.snapshot(state), partners);
+
+        int sharedFloor = partners.size() == 2 ? memberships.stream().filter(ChatRoomParticipant::isActiveMember)
+                .map(ChatRoomParticipant::getVisibleFromSequence).filter(java.util.Objects::nonNull)
+                .mapToInt(Integer::intValue).max().orElse(0) : 0;
 
         // messages
         List<Message> all = messageRepository.findAllByChatRoomOrderBySequenceNumberAsc(room).stream()
                 .filter(MessageTexts::countsAsConversation)
+                .filter(message -> partners.size() != 2 || message.getSequenceNumber() != null
+                        && message.getSequenceNumber() >= sharedFloor)
                 .toList();
         Map<Long, Message> byId = new LinkedHashMap<>();
         Map<Long, String> roleByMessageId = new HashMap<>();
@@ -148,7 +156,8 @@ public class TurnMaterialLoader {
         }
 
         // intents, questions, decisions
-        List<ClientIntent> intents = intentRepository.findAllByChatRoomIdOrderByIdAsc(roomId);
+        List<ClientIntent> intents = visibleIntents(intentRepository.findAllByChatRoomIdOrderByIdAsc(roomId), partners);
+        var findings = visibleFindings(findingRepository.findAllByChatRoomIdOrderByIdAsc(roomId), partners, byId);
         List<ClarifyingQuestion> open = questionRepository.findAllByChatRoomIdAndStatus(roomId, QuestionStatus.OPEN);
         List<ClarifyingQuestion> answered = new ArrayList<>();
         for (Message message : fresh) {
@@ -241,7 +250,7 @@ public class TurnMaterialLoader {
                 namesByRole, sessionMessages, roleByMessageId, sessionTurns, intents);
 
         return new TurnMaterial(room, sessionNumber, minutes, planned, partners, recent, fresh, notes, state, snapshot,
-                intents, open, answered, asked, lastTurns, screen, tags, cards, roleByUserId, roleByMessageId, looseTexts,
+                intents, findings, open, answered, asked, lastTurns, screen, tags, cards, roleByUserId, roleByMessageId, looseTexts,
                 byId, files, receiptInTurn, milestoneRepository.findAllByChatRoomIdOrderByIdAsc(roomId),
                 chatRoomAgentRepository.findActiveAgentNames(roomId).stream()
                         .filter(name -> name != null && !name.isBlank())
@@ -308,6 +317,40 @@ public class TurnMaterialLoader {
      * memory yet (new, or coming from the v2 workflow) starts after the
      * counselor's last message.
      */
+    static CounselingSnapshot visibleSnapshot(CounselingSnapshot snapshot, List<TurnMaterial.Partner> partners) {
+        String scope = partners.size() == 2 ? "SHARED"
+                : partners.size() == 1 ? "SOLO:" + partners.get(0).userId() : "NONE";
+        if (snapshot.visibilityScope == null || (!scope.equals(snapshot.visibilityScope)
+                && !"SHARED".equals(snapshot.visibilityScope))) {
+            // A private or legacy snapshot must never become shared when a partner enters.
+            CounselingSnapshot clean = new CounselingSnapshot();
+            clean.visibilityScope = scope;
+            return clean;
+        }
+        return snapshot;
+    }
+
+    static List<ClientIntent> visibleIntents(List<ClientIntent> intents, List<TurnMaterial.Partner> partners) {
+        if (partners.size() == 2) {
+            return intents.stream().filter(intent -> "SHARED".equals(intent.getVisibility())).toList();
+        }
+        if (partners.size() != 1) return List.of();
+        Long viewer = partners.get(0).userId();
+        return intents.stream().filter(intent -> "SHARED".equals(intent.getVisibility())
+                || viewer.equals(intent.getParticipantUserId())).toList();
+    }
+
+    static List<com.coupleai.coupleai.beinema.Entity.CognitiveFinding> visibleFindings(
+            List<com.coupleai.coupleai.beinema.Entity.CognitiveFinding> findings,
+            List<TurnMaterial.Partner> partners, Map<Long, Message> visibleMessages) {
+        if (partners.isEmpty()) return List.of();
+        Long loneUser = partners.size() == 1 ? partners.get(0).userId() : null;
+        return findings.stream().filter(finding -> visibleMessages.containsKey(finding.getSourceMessageId()))
+                .filter(finding -> "SHARED".equals(finding.getVisibility())
+                        || loneUser != null && loneUser.equals(finding.getParticipantUserId()))
+                .toList();
+    }
+
     static List<Message> fresh(List<Message> all, Long lastProcessed) {
         List<Message> fresh = new ArrayList<>();
         if (lastProcessed != null) {

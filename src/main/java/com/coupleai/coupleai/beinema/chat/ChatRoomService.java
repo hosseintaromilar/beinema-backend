@@ -67,6 +67,8 @@ public class ChatRoomService {
     private final com.coupleai.coupleai.beinema.Repository.SessionSummaryRepository sessionSummaryRepository;
     private final com.coupleai.coupleai.beinema.Repository.SessionParticipantSummaryRepository sessionParticipantSummaryRepository;
     private final com.coupleai.coupleai.beinema.Repository.CounselingStateRepository counselingStateRepository;
+    private final com.coupleai.coupleai.beinema.Repository.CounselingEventRepository counselingEventRepository;
+    private final com.coupleai.coupleai.beinema.Repository.CognitiveFindingRepository cognitiveFindingRepository;
     private final com.coupleai.coupleai.beinema.Repository.ClientIntentRepository clientIntentRepository;
     private final com.coupleai.coupleai.beinema.Repository.ClarifyingQuestionRepository clarifyingQuestionRepository;
     private final com.coupleai.coupleai.beinema.Repository.DirectorDecisionRecordRepository directorDecisionRecordRepository;
@@ -684,6 +686,8 @@ public class ChatRoomService {
         sessionSummaryRepository.deleteAllByChatRoomId(chatRoomId);
         sessionParticipantSummaryRepository.deleteAllByChatRoomId(chatRoomId);
         counselingStateRepository.deleteAllByChatRoomId(chatRoomId);
+        counselingEventRepository.deleteAllByChatRoomId(chatRoomId);
+        cognitiveFindingRepository.deleteAllByChatRoomId(chatRoomId);
         clientIntentRepository.deleteAllByChatRoomId(chatRoomId);
         clarifyingQuestionRepository.deleteAllByChatRoomId(chatRoomId);
         directorDecisionRecordRepository.deleteAllByChatRoomId(chatRoomId);

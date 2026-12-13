@@ -127,7 +127,9 @@ public class SessionPulse {
             spells.put(room.getId(), new Spell(personSequence, nudges + 1));
         }
         lastFired.put(room.getId(), now);
-        turnRunner.momentAsync(room.getId(), "[SYSTEM | SESSION] " + moment);
+        String sessionKey = room.getSessionStartedAt().toString();
+        String eventKey = "pulse:" + sessionKey + ":message:" + personSequence + ":" + moment.replaceAll("minutes=\\d+", "").trim();
+        turnRunner.momentAsync(room.getId(), eventKey, "[SYSTEM | SESSION] " + moment);
     }
 
     /**

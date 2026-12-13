@@ -367,4 +367,30 @@ class DecisionValidatorTest {
                         + "\"safety\":{\"level\":\"CONCERN\",\"who\":\"OWNER\",\"signals\":[\"fear\"],\"note\":\"afraid\"}"), ctx());
         assertEquals("SAFETY_ASSESS", d.action);
     }
+
+    @Test
+    void cognitiveFindingNeedsVisibleEvidenceFromItsOwnSpeaker() throws Exception {
+        String findings = "\"findings\":["
+                + "{\"domain\":\"VALUES\",\"kind\":\"SELF_REPORT\",\"participant\":\"OWNER\","
+                + "\"statement\":\"Family closeness matters to the owner\",\"source_message_id\":1203},"
+                + "{\"domain\":\"VALUES\",\"kind\":\"SELF_REPORT\",\"participant\":\"MEMBER\","
+                + "\"statement\":\"The member wants the same\",\"source_message_id\":1203},"
+                + "{\"domain\":\"VALUES\",\"kind\":\"OBSERVATION\",\"participant\":\"BOTH\","
+                + "\"statement\":\"Private claim\",\"source_message_id\":9999}]";
+        DirectorDecision decision = DecisionValidator.validate(json(
+                "{\"action\":\"RESPOND\",\"addressee\":\"BOTH\"}", findings), ctx());
+        assertEquals(1, decision.findings.size());
+        assertEquals(1203L, decision.findings.get(0).sourceMessageId);
+    }
+
+    @Test
+    void soloSpeechCannotBecomeARelationshipFinding() throws Exception {
+        present = Set.of("OWNER");
+        String findings = "\"findings\":[{\"domain\":\"TRUST\",\"kind\":\"OBSERVATION\","
+                + "\"participant\":\"BOTH\",\"statement\":\"They trust each other\","
+                + "\"source_message_id\":1203}]";
+        DirectorDecision decision = DecisionValidator.validate(json(
+                "{\"action\":\"RESPOND\",\"addressee\":\"OWNER\"}", findings), ctx());
+        assertTrue(decision.findings.isEmpty());
+    }
 }

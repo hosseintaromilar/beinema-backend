@@ -31,6 +31,7 @@ public class MessageDeletionService {
     private final ChatFileService chatFileService;
     private final ChatRoomEventHub eventHub;
     private final com.coupleai.coupleai.beinema.Repository.DeletionLogRepository deletionLogRepository;
+    private final com.coupleai.coupleai.beinema.Repository.CognitiveFindingRepository cognitiveFindings;
 
     @Transactional
     public void deleteOwn(Long chatRoomId, Long messageId, String email) {
@@ -52,6 +53,7 @@ public class MessageDeletionService {
         message.setDeleted(true);
         message.setContent("");
         messageRepository.saveAndFlush(message);
+        cognitiveFindings.deleteAllBySourceMessageId(messageId);
         chatFileService.deleteMessageFiles(messageId);
         com.coupleai.coupleai.beinema.Entity.DeletionLog entry = new com.coupleai.coupleai.beinema.Entity.DeletionLog();
         entry.setScope(com.coupleai.coupleai.beinema.Entity.DeletionLog.MESSAGE);

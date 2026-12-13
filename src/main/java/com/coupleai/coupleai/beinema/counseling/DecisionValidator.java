@@ -67,6 +67,10 @@ public final class DecisionValidator {
     private static final Set<String> LEADS = Set.of("NONE", "BRIDGE", "PARK", "INVITE_QUIET", "CLOSE_LOOP", "TRANSITION");
     private static final Set<String> SAFETY = Set.of("NONE", "WATCH", "CONCERN", "URGENT");
     private static final Set<String> PLAN_STATUS = Set.of("DONE", "NOT_DONE", "REVISED", "DROPPED");
+    private static final Set<String> FINDING_DOMAINS = Set.of("PERSONALITY", "EMOTION", "NEEDS", "ATTACHMENT",
+            "VALUES", "READINESS", "COMMUNICATION", "CONFLICT", "TRUST", "INTIMACY", "FAMILY", "MONEY",
+            "WORK", "HOME", "CHILDREN", "FUTURE");
+    private static final Set<String> FINDING_KINDS = Set.of("SELF_REPORT", "OBSERVATION", "HYPOTHESIS");
     private static final Pattern ID = Pattern.compile("^[#a-zA-Z]?\\s*(\\d{1,12})$");
     private static final Pattern RULE_ID = Pattern.compile("^[A-Z]{1,3}(-[A-Z0-9]{1,6}){1,3}$");
 
@@ -114,6 +118,7 @@ public final class DecisionValidator {
         readAnalysis(root.path("analysis"), d, ctx);
         readSituation(root.path("situation"), d, ctx);
         readIntents(root.path("intents"), d, ctx);
+        readFindings(root.path("findings"), d, ctx);
         readPlans(root.path("plans"), d, ctx);
         readMilestones(root.path("milestones"), d, ctx);
         readDecision(root.path("decision"), d, ctx);
@@ -190,6 +195,35 @@ public final class DecisionValidator {
         Long answers = id(a.path("answers_question").asText(""));
         d.answersQuestion = answers;
         d.contradictions = strings(a.path("contradictions"), 5, 300);
+    }
+
+    /** A finding without a visible message as evidence cannot enter the cognitive record. */
+    private static void readFindings(JsonNode array, DirectorDecision d, Context ctx) {
+        if (!array.isArray()) return;
+        for (JsonNode node : array) {
+            if (d.findings.size() >= 3) break;
+            String domain = node.path("domain").asText("").trim().toUpperCase(Locale.ROOT);
+            String kind = node.path("kind").asText("").trim().toUpperCase(Locale.ROOT);
+            String participant = node.path("participant").asText("").trim().toUpperCase(Locale.ROOT);
+            String statement = clip(node.path("statement").asText(""), 500);
+            Long source = id(node.path("source_message_id").asText(""));
+            String speaker = source == null ? null : ctx.roleByMessageId().get(source);
+            if (!FINDING_DOMAINS.contains(domain) || !FINDING_KINDS.contains(kind)
+                    || statement.isBlank() || speaker == null || !ctx.partnersPresent().contains(speaker)
+                    || !(speaker.equals(participant) || ("BOTH".equals(participant)
+                    && ctx.partnersPresent().size() == 2 && !"SELF_REPORT".equals(kind)))
+                    || ("SELF_REPORT".equals(kind) && !speaker.equals(participant))) {
+                d.notes.add("finding dropped: invalid domain, source, speaker or scope");
+                continue;
+            }
+            DirectorDecision.FindingOp finding = new DirectorDecision.FindingOp();
+            finding.domain = domain;
+            finding.kind = kind;
+            finding.participant = participant;
+            finding.statement = statement;
+            finding.sourceMessageId = source;
+            d.findings.add(finding);
+        }
     }
 
     private static void readSituation(JsonNode s, DirectorDecision d, Context ctx) {

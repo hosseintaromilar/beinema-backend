@@ -26,6 +26,7 @@ public class SessionMomentListener {
         if (room == null || !counselorSessionService.usesNewBrain(room)) {
             return;
         }
-        turnRunner.momentAsync(room.getId(), moment.directorNote());
+        String session = room.getSessionStartedAt() == null ? "none" : room.getSessionStartedAt().toString();
+        turnRunner.momentAsync(room.getId(), "session:" + session + ":member:" + moment.userId(), moment.directorNote());
     }
 }

@@ -37,6 +37,8 @@ public class DirectorDecision {
 
     // memory updates
     public List<IntentOp> intents = new ArrayList<>();
+    /** Sourced cognitive observations; hypotheses remain provisional. */
+    public List<FindingOp> findings = new ArrayList<>();
     public List<PlanOp> plans = new ArrayList<>();
     /** Stages of a partner's own path reached in this turn, with a short Persian line for them. */
     public List<MilestoneOp> milestones = new ArrayList<>();
@@ -142,6 +144,14 @@ public class DirectorDecision {
         public String reason = "";
         /** SUPERSEDE: the replacing intent, as a ref (n1) or an existing id (i40) */
         public String by;
+    }
+
+    public static class FindingOp {
+        public String domain;
+        public String kind;
+        public String participant;
+        public String statement;
+        public Long sourceMessageId;
     }
 
     public static class PlanOp {
