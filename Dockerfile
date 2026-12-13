@@ -15,6 +15,12 @@ RUN sh mvnw -B --no-transfer-progress -DskipTests package && cp target/*.jar /sr
 FROM eclipse-temurin:17-jre-alpine
 WORKDIR /app
 COPY --from=build /src/app.jar /app/app.jar
+ARG BUILD_VERSION=dev
+ARG BUILD_COMMIT=local
+ARG BUILD_DATE=unknown
+ENV BEINEMA_BUILD_VERSION=$BUILD_VERSION \
+    BEINEMA_BUILD_COMMIT=$BUILD_COMMIT \
+    BEINEMA_BUILD_DATE=$BUILD_DATE
 # uploaded files live on a Liara disk mounted here (see liara.json)
 ENV BEINEMA_UPLOAD_DIR=/app/uploads \
     JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -Duser.timezone=Asia/Tehran -Djava.awt.headless=true"

@@ -89,6 +89,10 @@ public class AdminDashboardController {
         result.put("blog", blog);
         result.put("support", Map.of("open", supportService.openCount()));
         result.put("topUps", Map.of("pending", topUpReceiptService.pendingCount()));
+        result.put("build", Map.of(
+                "version", System.getenv().getOrDefault("BEINEMA_BUILD_VERSION", "dev"),
+                "commit", System.getenv().getOrDefault("BEINEMA_BUILD_COMMIT", "local"),
+                "builtAt", System.getenv().getOrDefault("BEINEMA_BUILD_DATE", "unknown")));
         return result;
     }
 
