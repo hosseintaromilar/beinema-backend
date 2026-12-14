@@ -6,6 +6,7 @@ import com.coupleai.coupleai.beinema.DTO.metis.MetisUserRequest;
 import com.coupleai.coupleai.beinema.Entity.User;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -20,6 +21,9 @@ public class MetisServiceImpl implements MetisService {
     private final MetisClient metisClient;
 
     private final com.coupleai.coupleai.beinema.ai.AiHealth aiHealth;
+
+    @Value("${metis.workflow-id-overrides:}")
+    private String workflowIdOverrides = "";
 
     /** Runs a call and tells the service's health how it went. */
     private <T> T watched(java.util.function.Supplier<T> call) {
@@ -109,7 +113,7 @@ public class MetisServiceImpl implements MetisService {
         CreateMetisConversationRequest request =
                 CreateMetisConversationRequest.builder()
 
-                        .botId(botId)
+                        .botId(resolveBotId(botId))
 
                         .user(
                                 MetisUserRequest.builder()
@@ -186,6 +190,25 @@ public class MetisServiceImpl implements MetisService {
                     exception
             );
         }
+    }
+
+    private String resolveBotId(String botId) {
+        if (workflowIdOverrides == null || workflowIdOverrides.isBlank()) {
+            return botId;
+        }
+        for (String mapping : workflowIdOverrides.split(",")) {
+            String[] ids = mapping.trim().split(":", -1);
+            if (ids.length != 2 || ids[0].isBlank() || ids[1].isBlank()) {
+                throw new IllegalStateException("Invalid Metis workflow id override");
+            }
+            if (ids[0].trim().equals(botId)) {
+                return ids[1].trim();
+            }
+            if (ids[1].trim().equals(botId)) {
+                return botId;
+            }
+        }
+        throw new IllegalStateException("Metis workflow id has no test override: " + botId);
     }
 
 
