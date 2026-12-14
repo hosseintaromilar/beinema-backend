@@ -1,0 +1,56 @@
+# Separate test stack. Run from /opt/beinema with --env-file .env.test -p beinema-test.
+services:
+  db:
+    image: mysql:8.0
+    restart: always
+    environment:
+      MYSQL_DATABASE: beinema_test
+      MYSQL_USER: beinema_test
+      MYSQL_PASSWORD: ${TEST_DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${TEST_DB_ROOT_PASSWORD}
+    volumes:
+      - test_db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+  api:
+    image: beinema-api:test
+    restart: always
+    env_file: api.test.env
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/beinema_test?characterEncoding=UTF-8&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: beinema_test
+      SPRING_DATASOURCE_PASSWORD: ${TEST_DB_PASSWORD}
+      BEINEMA_UPLOAD_DIR: /app/uploads
+      JAVA_TOOL_OPTIONS: -Xms128m -Xmx512m -Duser.timezone=Asia/Tehran -Djava.awt.headless=true
+    volumes:
+      - ./test-uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+  web:
+    image: beinema-web:test
+    restart: always
+    environment:
+      BACKEND_URL: http://api:8080
+    networks:
+      default:
+      production:
+        aliases: [beinema-test-web]
+  admin:
+    image: beinema-admin:test
+    restart: always
+    environment:
+      BACKEND_URL: http://api:8080
+    networks:
+      default:
+      production:
+        aliases: [beinema-test-admin]
+volumes:
+  test_db:
+networks:
+  production:
+    external: true
+    name: beinema_default

@@ -26,3 +26,19 @@ admin.beinema.ir {
 		flush_interval -1
 	}
 }
+
+test.beinema.ir {
+	header X-Robots-Tag "noindex, nofollow"
+	encode gzip
+	reverse_proxy beinema-test-web:80 {
+		flush_interval -1
+	}
+}
+
+admin.test.beinema.ir {
+	header X-Robots-Tag "noindex, nofollow"
+	encode gzip
+	reverse_proxy beinema-test-admin:80 {
+		flush_interval -1
+	}
+}
