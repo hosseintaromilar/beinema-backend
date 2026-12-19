@@ -2,6 +2,7 @@
 """Read-only production/test audit. Prints checks, never secret values."""
 
 import json
+from pathlib import Path
 import subprocess
 import sys
 import urllib.request
@@ -68,6 +69,21 @@ def mounts(name):
 
 check("database volumes distinct", mounts("beinema-db-1").get("/var/lib/mysql") != mounts("beinema-test-db-1").get("/var/lib/mysql"))
 check("upload paths distinct", mounts("beinema-api-1").get("/app/uploads") != mounts("beinema-test-api-1").get("/app/uploads"))
+
+caddyfile = Path("/opt/beinema/Caddyfile").read_text(encoding="utf-8")
+for target in ("beinema-web-1:80", "beinema-admin-1:80", "beinema-test-web:80", "beinema-test-admin:80"):
+    check("Caddy route " + target, "reverse_proxy " + target in caddyfile)
+for target, name, network in (
+    ("beinema-web-1", "beinema-web-1", "beinema_default"),
+    ("beinema-admin-1", "beinema-admin-1", "beinema_default"),
+    ("beinema-test-web", "beinema-test-web-1", "beinema-edge"),
+    ("beinema-test-admin", "beinema-test-admin-1", "beinema-edge"),
+):
+    resolved = subprocess.check_output(
+        ["docker", "exec", "beinema-caddy-1", "getent", "hosts", target], text=True
+    ).split()[0]
+    actual = objects[name]["NetworkSettings"]["Networks"][network]["IPAddress"]
+    check("Caddy DNS " + target, resolved == actual)
 
 if not skip_http:
     for host in ("admin.beinema.ir", "admin.test.beinema.ir", "beinema.ir", "test.beinema.ir"):

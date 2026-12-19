@@ -6,7 +6,7 @@ beinema.ir {
 	# browsers open the site only over https from now on (a year)
 	header Strict-Transport-Security "max-age=31536000"
 	encode gzip
-	reverse_proxy web:80 {
+	reverse_proxy beinema-web-1:80 {
 		# live chat (server-sent events) goes out as it comes
 		flush_interval -1
 	}
@@ -22,7 +22,23 @@ admin.beinema.ir {
 	# the admin panel is never for search engines
 	header X-Robots-Tag "noindex, nofollow"
 	encode gzip
-	reverse_proxy admin:80 {
+	reverse_proxy beinema-admin-1:80 {
+		flush_interval -1
+	}
+}
+
+test.beinema.ir {
+	header X-Robots-Tag "noindex, nofollow"
+	encode gzip
+	reverse_proxy beinema-test-web:80 {
+		flush_interval -1
+	}
+}
+
+admin.test.beinema.ir {
+	header X-Robots-Tag "noindex, nofollow"
+	encode gzip
+	reverse_proxy beinema-test-admin:80 {
 		flush_interval -1
 	}
 }
