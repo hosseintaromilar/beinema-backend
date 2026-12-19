@@ -15,6 +15,8 @@ RUN sh mvnw -B --no-transfer-progress -DskipTests package && cp target/*.jar /sr
 FROM eclipse-temurin:17-jre-alpine
 WORKDIR /app
 COPY --from=build /src/app.jar /app/app.jar
+COPY docker-entrypoint.sh /app/docker-entrypoint.sh
+RUN chmod 755 /app/docker-entrypoint.sh
 ARG BUILD_VERSION=dev
 ARG BUILD_COMMIT=local
 ARG BUILD_DATE=unknown
@@ -25,4 +27,4 @@ ENV BEINEMA_BUILD_VERSION=$BUILD_VERSION \
 ENV BEINEMA_UPLOAD_DIR=/app/uploads \
     JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -Duser.timezone=Asia/Tehran -Djava.awt.headless=true"
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+ENTRYPOINT ["/app/docker-entrypoint.sh"]

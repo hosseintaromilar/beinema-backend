@@ -9,13 +9,10 @@ if [ ! -f .env.test ]; then
 fi
 
 if [ ! -f api.test.env ]; then
-  metis_key=$(sed -n 's/^METIS_API_KEY=//p' api.env | head -n 1)
-  admin_phones=$(sed -n 's/^BEINEMA_ADMIN_PHONES=//p' api.env | head -n 1)
-  [ -n "$metis_key" ] || { echo 'METIS_API_KEY missing in production env' >&2; exit 1; }
   {
     printf 'JWT_SECRET=%s\n' "$(openssl rand -hex 48)"
-    printf 'METIS_API_KEY=%s\n' "$metis_key"
-    printf 'BEINEMA_ADMIN_PHONES=%s\n' "$admin_phones"
+    printf 'METIS_API_KEY=\n'
+    printf 'BEINEMA_ADMIN_PHONES=\n'
     printf 'BEINEMA_BRAIN_MODE=orchestrated\n'
     printf 'PUBLIC_SITE_URL=https://test.beinema.ir\n'
     printf 'FRONTEND_URL=https://test.beinema.ir\n'
@@ -27,4 +24,4 @@ fi
 
 mkdir -p test-uploads
 chmod 600 .env.test api.test.env
-echo 'Test environment secrets prepared; production files unchanged.'
+echo 'Test environment secrets prepared. Set the independent test Metis key and admin accounts before starting the API.'

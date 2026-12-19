@@ -20,6 +20,7 @@ services:
     restart: always
     env_file: api.test.env
     environment:
+      BEINEMA_RUNTIME: test
       SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/beinema_test?characterEncoding=UTF-8&useSSL=false&allowPublicKeyRetrieval=true
       SPRING_DATASOURCE_USERNAME: beinema_test
       SPRING_DATASOURCE_PASSWORD: ${TEST_DB_PASSWORD}
@@ -37,7 +38,7 @@ services:
       BACKEND_URL: http://api:8080
     networks:
       default:
-      production:
+      edge:
         aliases: [beinema-test-web]
   admin:
     image: beinema-admin:test
@@ -46,11 +47,23 @@ services:
       BACKEND_URL: http://api:8080
     networks:
       default:
-      production:
+      edge:
         aliases: [beinema-test-admin]
+  mail:
+    image: boky/postfix:v4.4.0
+    restart: always
+    environment:
+      ALLOWED_SENDER_DOMAINS: beinema.ir
+      POSTFIX_myhostname: test-mail.beinema.ir
+      POSTFIX_inet_protocols: ipv4
+      DKIM_AUTOGENERATE: "true"
+      DKIM_SELECTOR: test
+      TZ: Asia/Tehran
+    volumes:
+      - ./test-dkim:/etc/opendkim/keys
 volumes:
   test_db:
 networks:
-  production:
+  edge:
     external: true
-    name: beinema_default
+    name: beinema-edge
