@@ -45,5 +45,8 @@ jobs:
           chmod 600 ~/.ssh/deploy
           ssh-keyscan -T 30 "$DEPLOY_HOST" >> ~/.ssh/known_hosts
           SSH="ssh -i $HOME/.ssh/deploy -o ServerAliveInterval=30 root@$DEPLOY_HOST"
+          scp -i "$HOME/.ssh/deploy" deploy/audit-isolation.py "root@$DEPLOY_HOST:/opt/beinema/audit-isolation.py"
+          $SSH 'python3 /opt/beinema/audit-isolation.py --structural-only >/dev/null'
           docker save "$IMAGE" | gzip | $SSH 'gunzip | docker load'
           $SSH "cd /opt/beinema && docker compose up -d --no-deps $SERVICE"
+          $SSH 'python3 /opt/beinema/audit-isolation.py --structural-only >/dev/null'

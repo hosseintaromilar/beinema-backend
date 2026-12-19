@@ -40,6 +40,7 @@ services:
     restart: always
     env_file: api.env
     environment:
+      BEINEMA_RUNTIME: production
       SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/beinema?characterEncoding=UTF-8&useSSL=false&allowPublicKeyRetrieval=true
       SPRING_DATASOURCE_USERNAME: beinema
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
@@ -128,8 +129,15 @@ services:
     depends_on:
       - web
       - admin
+    networks:
+      - default
+      - edge
 
 volumes:
   db:
   caddy_data:
   caddy_config:
+
+networks:
+  edge:
+    name: beinema-edge
