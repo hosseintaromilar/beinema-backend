@@ -79,6 +79,30 @@ def mounts(name):
 check("database volumes distinct", mounts("beinema-db-1").get("/var/lib/mysql") != mounts("beinema-test-db-1").get("/var/lib/mysql"))
 check("upload paths distinct", mounts("beinema-api-1").get("/app/uploads") != mounts("beinema-test-api-1").get("/app/uploads"))
 
+# Check the next deployment's Compose files as well as today's running containers.
+def compose(*args):
+    return json.loads(subprocess.check_output(
+        ["docker", "compose", *args, "config", "--format", "json"], cwd="/opt/beinema"
+    ))
+
+
+prod_compose = compose("-f", "docker-compose.yml")
+test_compose = compose("--env-file", ".env.test", "-f", "docker-compose.test.yml", "-p", "beinema-test")
+for name in ("api", "db", "web", "admin"):
+    check("production Compose " + name + " network", set(prod_compose["services"][name].get("networks", [])) == {"default"})
+for name in ("api", "db", "mail"):
+    check("test Compose " + name + " network", set(test_compose["services"][name].get("networks", [])) == {"default"})
+for name in ("web", "admin"):
+    check("test Compose " + name + " networks", set(test_compose["services"][name].get("networks", [])) == {"default", "edge"})
+check("production Compose Caddy networks", set(prod_compose["services"]["caddy"].get("networks", [])) == {"default", "edge"})
+for label, config, expected in (
+    ("production", prod_compose, "production"), ("test", test_compose, "test")
+):
+    check(label + " Compose runtime marker", config["services"]["api"]["environment"].get("BEINEMA_RUNTIME") == expected)
+    suffix = ":latest" if expected == "production" else ":test"
+    for service in ("api", "web", "admin"):
+        check(label + " Compose " + service + " image", config["services"][service]["image"].endswith(suffix))
+
 caddyfile = Path("/opt/beinema/Caddyfile").read_text(encoding="utf-8")
 for target in ("beinema-web-1:80", "beinema-admin-1:80", "beinema-test-web:80", "beinema-test-admin:80"):
     check("Caddy route " + target, "reverse_proxy " + target in caddyfile)
