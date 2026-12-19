@@ -55,6 +55,15 @@ check("production runtime marker", prod.get("BEINEMA_RUNTIME") == "production")
 check("test runtime marker", test.get("BEINEMA_RUNTIME") == "test")
 check("test workflow overrides set", bool(test.get("METIS_WORKFLOW_ID_OVERRIDES")))
 check("production workflow overrides absent", not prod.get("METIS_WORKFLOW_ID_OVERRIDES"))
+try:
+    mappings = [pair.strip().split(":") for pair in test["METIS_WORKFLOW_ID_OVERRIDES"].split(",")]
+    source_ids = {pair[0] for pair in mappings}
+    target_ids = {pair[1] for pair in mappings}
+    valid_mappings = all(len(pair) == 2 and pair[0] and pair[1] for pair in mappings)
+except (KeyError, IndexError):
+    source_ids, target_ids, valid_mappings = set(), set(), False
+check("test workflow mapping format", valid_mappings)
+check("test workflow targets distinct from production IDs", valid_mappings and not source_ids.intersection(target_ids))
 metis_defaults = {
     "METIS_GUIDE_BOT_ID": "aaae50b5-17aa-4738-99ab-84849a31563d",
     "METIS_INSIGHT_BOT_ID": "f2991e55-f5b2-4d50-a0c6-8744205d046d",
